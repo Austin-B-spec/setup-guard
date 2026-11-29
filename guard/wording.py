@@ -1,0 +1,59 @@
+"""Plain-English wording for every message Setup Guard sends.
+
+The 9 rules, in order (same as the Varis rulebook):
+  1 Trend            daily/4H has a clear direction, not choppy
+  2 Last break       a candle BODY closed past the last high/low
+  3 Valid zone       a proper order block / gap (the "zone") passing its 5 checks
+  4 Back in zone     price has come back into the zone
+  5 Fake-out         on the 15-min, price grabs a nearby high/low (liquidity sweep)
+  6 Fake-out confirmed  price breaks the level that started the fake-out
+  7 Failed push      price tries to push the wrong way again and can't
+  8 The turn         a 15-min body closes in the trade's direction (CISD)
+  9 Entry plan       clear entry, stop and targets
+"""
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+TOTAL = 9
+
+ZONE_CHECKS = {
+    "broke_structure": "it didn't break structure",
+    "swept_prev_wick": "it didn't grab the previous candle's wick",
+    "left_fvg": "it left no gap (FVG) behind it",
+    "htf_premium": "it's in the wrong half of the daily range",
+    "liquidity_in_front": "there's no liquidity (old highs/lows) in front of it",
+}
+
+
+def rules_passed(step: int) -> int:
+    """Confirm-step number -> how many of the 9 rules are passed.
+    Steps 2/3 mean rules 1-3 passed (trend, last break, valid zone) and price is not back yet."""
+    if step >= 9:
+        return 9
+    return max(3, step)
+
+
+def next_rule(step: int, side: str) -> str:
+    sell = side == "sell"
+    hi, lo = ("high", "low") if sell else ("low", "high")
+    push = "up" if sell else "down"
+    close = "below" if sell else "above"
+    return {
+        2: f"price to come back into the {side} zone",
+        3: f"price to come back into the {side} zone (it's getting close)",
+        4: f"a fake-out: price grabs a nearby 15-min {hi} and closes back (liquidity sweep)",
+        5: f"price to break the 15-min {lo} that started the fake-out (confirms it)",
+        6: f"price to try to push {push} again and fail (failed push)",
+        7: f"a 15-min candle to close {close} where that failed push started (the turn)",
+        8: "a clean entry block (gap or order block) to form",
+    }.get(step, "")
+
+
+def now_local(tz: str) -> str:
+    t = datetime.now(timezone.utc).astimezone(ZoneInfo(tz))
+    return t.strftime("%d %b, %I:%M %p").replace(" 0", " ")
+
+
+def zone_problems(checks: dict) -> str:
+    bad = [ZONE_CHECKS.get(k, k) for k, ok in checks.items() if not ok]
+    return "; ".join(bad)

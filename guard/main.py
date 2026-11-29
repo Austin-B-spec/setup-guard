@@ -1,4 +1,4 @@
-"""Setup Guard: runs every few minutes on GitHub, checks every market against the
+"""Setup Guard: runs every hour on GitHub, checks every market against the
 Varis checklist and messages you when something moves to a new step.
 
     python -m guard.main            normal run
@@ -15,7 +15,8 @@ import pandas as pd
 import yaml
 
 from . import notify
-from .confirm import STEP_NAMES, confirm
+from .confirm import confirm
+from .wording import TOTAL, next_rule, now_local, rules_passed, zone_problems
 from .data import Feed, resolve
 from .plan import build_plan
 from .poi import check_manual_zone, find_poi, read_trend
@@ -30,7 +31,7 @@ def fmt(x, ref=None):
     if x is None:
         return "-"
     d = 5 if abs(ref or x) < 20 else 3 if abs(ref or x) < 1000 else 2
-    return f"{x:.{d}f}"
+    return f"{x:,.{d}f}"
 
 
 def load_state():
@@ -91,7 +92,8 @@ async def scan_market(feed, code, name, cfg):
         zones.append((z["direction"], mz))
 
     if not zones:
-        reason = "consolidating / choppy" if trend["choppy"] else "no trend or no valid POI"
+        reason = ("market is choppy, no clear trend" if trend["choppy"]
+                  else "no clear trend or no valid zone")
         return [{"name": name, "status": "SKIP", "reason": reason, "trend": trend, "price": price}]
 
     for direction, poi in zones:
@@ -102,9 +104,9 @@ async def scan_market(feed, code, name, cfg):
         r["valid"] = poi["valid"] and not poi["dead"]
         r["status"] = "SKIP" if not r["valid"] else verdict(conf["step"])
         if poi["dead"]:
-            r["reason"] = "zone broken (4H body closed through it)"
+            r["reason"] = "the zone broke (a 4-hour candle closed through it)"
         elif failed:
-            r["reason"] = "POI fails: " + ", ".join(failed)
+            r["reason"] = "zone isn't valid: " + zone_problems(poi["checks"])
         if conf["step"] >= 9:
             spec = (cfg.get("contract_specs") or {}).get(name, {})
             r["plan"] = build_plan(direction, conf, poi, h4, spec, cfg["account"])
@@ -123,62 +125,110 @@ def alert_for(r):
             8: "cisd", 9: "ready", 10: "entry_hit"}.get(step)
 
 
-def message(r, kind):
+def _side(r):
+    return r["direction"].lower()
+
+
+def message(r, kind, tz="Africa/Lagos"):
+    """One alert, in plain words. Returns (full Telegram text, short WhatsApp text)."""
     p, c, t = r["poi"], r["conf"], r["trend"]
-    side = r["direction"].upper()
+    side = _side(r)
     ref = r["price"]
+    step = c["step"]
+    passed = rules_passed(step)
+    zone = f"{fmt(p['bottom'], ref)} - {fmt(p['top'], ref)}"
     head = {"approaching": "👀", "in_zone": "🟡", "sweep": "🟠", "cisd": "🟠",
             "ready": "🟢", "entry_hit": "🔵", "invalidated": "🔴"}[kind]
-    lines = [f"{head} {r['name']} {side} - {STEP_NAMES.get(c['step'], kind)} (step {min(c['step'], 9)}/9)",
-             f"Trend: {t['bias'] or '?'} ({t['tf']}) | POI {fmt(p['bottom'], ref)}-{fmt(p['top'], ref)} ({p['source']})",
-             f"Price now: {fmt(ref)}"]
+
+    if kind == "invalidated":
+        lines = [f"{head} {r['name']} {side.upper()} - setup cancelled",
+                 f"The {side} zone {zone} broke: a 4-hour candle closed right through it.",
+                 "Nothing to do. It's off the watch list."]
+        full = "\n".join(lines + [DISCLAIMER])
+        return full, "\n".join(lines[:2])
+
+    if kind in ("ready", "entry_hit"):
+        title = (f"{head} {r['name']} {side.upper()} - READY, all 9 rules passed"
+                 if kind == "ready" else
+                 f"{head} {r['name']} {side.upper()} - price is at your entry now")
+    else:
+        title = f"{head} {r['name']} {side.upper()} - {passed} of {TOTAL} rules passed"
+
+    lines = [title]
+    if step < 9:
+        lines.append(f"Waiting for: {next_rule(step, side)}")
+    lines.append(f"Zone: {zone} | Price now: {fmt(ref)}")
+    lines.append(f"Trend: {t.get('bias') or '?'}"
+                 f" on the {'daily' if t.get('tf') == 'D1' else '4-hour' if t.get('tf') == 'H4' else t.get('tf')} chart")
     if p.get("tapped_before"):
-        lines.append("⚠️ zone was already tapped once - weaker")
+        lines.append("⚠️ Price already used this zone once, so it's weaker")
     if t.get("choch_against"):
-        lines.append("⚠️ one break against the trend on the HTF - could be a trap or a turn")
-    if c.get("swept_level") is not None:
-        lines.append(f"Sweep of {fmt(c['swept_level'], ref)} | protected {fmt(c['protected'], ref)}")
-    if c.get("failed_swing") is not None:
-        lines.append(f"Failed swing {fmt(c['failed_swing'], ref)} | CISD level {fmt(c['cisd_level'], ref)}")
+        lines.append("⚠️ One break against the trend on the big chart - could be a trap or a turn")
+
     pl = r.get("plan")
     if pl and kind in ("ready", "entry_hit"):
         b = c["entry_block"]
-        lines += [f"Entry {fmt(pl['entry'], ref)} ({b['type']} {fmt(b['bottom'], ref)}-{fmt(b['top'], ref)})",
-                  f"SL {fmt(pl['stop'], ref)} | tight SL {fmt(pl['stop_tight'], ref)}",
-                  f"T1 {fmt(pl['t1'], ref)} (RR {pl['rr1']}) | T2 {fmt(pl['t2'], ref)} (RR {pl['rr2']})",
-                  f"Invalid if a 15m body closes beyond {fmt(pl['invalidation'], ref)}"]
+        lines += ["",
+                  f"Entry: {fmt(pl['entry'], ref)} (entry block {fmt(b['bottom'], ref)} - {fmt(b['top'], ref)})",
+                  f"Stop loss: {fmt(pl['stop'], ref)} (tighter option {fmt(pl['stop_tight'], ref)})",
+                  f"Target 1: {fmt(pl['t1'], ref)} (reward {pl['rr1']}x the risk)",
+                  f"Target 2: {fmt(pl['t2'], ref)} (reward {pl['rr2']}x the risk)",
+                  f"Cancel if a 15-min candle body closes beyond {fmt(pl['invalidation'], ref)}"]
         if pl.get("weak"):
-            lines.append("⚠️ Risk-to-reward under 1:2 - weak setup, rulebook says skip")
+            lines.append("⚠️ Reward is under 2x the risk - the rulebook says skip this one")
         if pl.get("risk_warning"):
             lines.append("⚠️ " + pl["risk_warning"])
         elif pl.get("lot"):
-            lines.append(f"Lot {pl['lot']} ≈ ${pl['risk_money']} risk")
-    if kind == "invalidated":
-        lines.append(r.get("reason") or "setup broken")
-    lines.append(DISCLAIMER)
-    full = "\n".join(lines)
-    short = "\n".join(lines[:3] + ([lines[-2]] if pl else []))
+            lines.append(f"Lot size {pl['lot']} = about ${pl['risk_money']} at risk")
+
+    full = "\n".join(lines + [DISCLAIMER])
+    short = "\n".join(lines[:3])
     return full, short
 
 
-def summary(results, unresolved):
-    order = {"READY - IN ENTRY": 0, "READY": 1, "NEARLY READY": 2, "WAIT": 3, "SKIP": 4}
-    rows = sorted([r for r in results if "conf" in r],
-                  key=lambda r: (order.get(r["status"], 5), -r["conf"]["step"]))
-    out = [f"📊 Setup Guard status {datetime.now(timezone.utc):%d %b %H:%M} UTC"]
-    for r in rows[:40]:
-        step = r["conf"]["step"]
-        out.append(f"{r['status']}: {r['name']} {r['direction']} step {min(step, 9)} "
-                   f"POI {fmt(r['poi']['bottom'], r['price'])}-{fmt(r['poi']['top'], r['price'])}"
-                   + (f" ({r['reason']})" if r.get("reason") and r["status"] == "SKIP" else ""))
-    others = [r for r in results if "conf" not in r]
-    if others:
-        out.append("Other: " + "; ".join(f"{r['name']} {r['status']}" +
-                                        (f" ({r['reason']})" if r.get('reason') else "")
-                                        for r in others))
+def _status_line(r):
+    side = _side(r)
+    ref = r["price"]
+    p, step = r["poi"], r["conf"]["step"]
+    zone = f"{fmt(p['bottom'], ref)} - {fmt(p['top'], ref)}"
+    if r["status"] == "SKIP":
+        why = r.get("reason") or "doesn't pass the rules"
+        return f"⛔ {r['name']} {side.upper()}: skip - {why}"
+    passed = rules_passed(step)
+    if step >= 10:
+        return f"🔵 {r['name']} {side.upper()}: READY, price is at the entry now (zone {zone})"
+    if step >= 9:
+        return f"🟢 {r['name']} {side.upper()}: READY, all 9 rules passed (zone {zone})"
+    icon = "🟠" if step >= 7 else "🟡" if step >= 4 else "⏳"
+    return (f"{icon} {r['name']} {side.upper()}: {passed} of {TOTAL} rules passed\n"
+            f"    Waiting for: {next_rule(step, side)}\n"
+            f"    Zone {zone} | price now {fmt(ref)}")
+
+
+def summary(results, unresolved, tz="Africa/Lagos"):
+    with_setup = [r for r in results if "conf" in r]
+    order = lambda r: (0 if r["status"] != "SKIP" else 1, -r["conf"]["step"])
+    active = sorted([r for r in with_setup if r["status"] != "SKIP"], key=order)
+    skipped = [r for r in with_setup if r["status"] == "SKIP"]
+    closed_mk = [r["name"] for r in results if r.get("status") == "market closed"]
+    no_setup = [r for r in results if "conf" not in r and r.get("status") != "market closed"]
+
+    out = [f"📊 Setup Guard - {now_local(tz)}", ""]
+    if active:
+        out.append("WATCHING (best first):")
+        out += [_status_line(r) for r in active]
+    else:
+        out.append("No setups in progress right now.")
+    if skipped:
+        out += ["", "SKIPPED:"] + [_status_line(r) for r in skipped]
+    if no_setup:
+        out += ["", "NO SETUP: " + ", ".join(
+            r["name"] + (f" ({r['reason']})" if r.get("reason") else "") for r in no_setup)]
+    if closed_mk:
+        out += ["", f"😴 Closed right now ({len(closed_mk)}): " + ", ".join(closed_mk)]
     if unresolved:
-        out.append("Not on the free Deriv feed: " + ", ".join(unresolved))
-    out.append(DISCLAIMER)
+        out += ["", "Not watched (not on Deriv's free feed): " + ", ".join(unresolved)]
+    out += ["", DISCLAIMER]
     return "\n".join(out)
 
 
