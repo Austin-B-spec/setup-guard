@@ -1,6 +1,7 @@
 {
  "sent": [
-  "XAUUSD|sell|3689.64000|3649.97000|in_zone|2026-11-27 05:15:00+00:00"
+  "XAUUSD|sell|3689.64000|3649.97000|in_zone|2026-11-27 05:15:00+00:00",
+  "XAUUSD|sell|3689.64000|3649.97000|entry_hit|2026-11-27 05:15:00+00:00"
  ],
  "tg_offset": 0,
  "unresolved_reported": true
