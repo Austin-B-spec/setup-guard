@@ -5,7 +5,8 @@
   "US Tech 100|sell|27753.45000|27540.55000|approaching|",
   "XAUUSD|sell|3689.64000|3649.97000|approaching|",
   "ETHUSD|sell|1753.72500|1730.92500|approaching|",
-  "XAUUSD|sell|3689.64000|3649.97000|in_zone|2026-12-01 07:00:00+00:00"
+  "XAUUSD|sell|3689.64000|3649.97000|in_zone|2026-12-01 07:00:00+00:00",
+  "XAUUSD|sell|3689.64000|3649.97000|ready|2026-12-01 07:00:00+00:00"
  ],
  "tg_offset": 0,
  "unresolved_reported": true
