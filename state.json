@@ -2,7 +2,9 @@
  "sent": [
   "XAUUSD|sell|3689.64000|3649.97000|in_zone|2026-11-27 05:15:00+00:00",
   "XAUUSD|sell|3689.64000|3649.97000|entry_hit|2026-11-27 05:15:00+00:00",
-  "US Tech 100|sell|27753.45000|27540.55000|approaching|"
+  "US Tech 100|sell|27753.45000|27540.55000|approaching|",
+  "XAUUSD|sell|3689.64000|3649.97000|approaching|",
+  "ETHUSD|sell|1753.72500|1730.92500|approaching|"
  ],
  "tg_offset": 0,
  "unresolved_reported": true
