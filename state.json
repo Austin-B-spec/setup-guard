@@ -12,7 +12,8 @@
   "NZDJPY|sell|87.64000|87.49400|in_zone|2026-12-02 09:00:00+00:00",
   "NZDJPY|sell|87.64000|87.49400|invalidated",
   "XAUUSD|sell|3689.64000|3649.97000|in_zone|2026-12-02 13:30:00+00:00",
-  "XAUUSD|sell|3689.64000|3649.97000|invalidated"
+  "XAUUSD|sell|3689.64000|3649.97000|invalidated",
+  "AUDUSD|buy|0.65806|0.65591|approaching|"
  ],
  "tg_offset": 0,
  "unresolved_reported": true
