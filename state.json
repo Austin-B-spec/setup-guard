@@ -19,7 +19,8 @@
   "Volatility 75 Index|buy|40180.38100|39616.24540|approaching|",
   "Volatility 75 Index|buy|40180.38100|39616.24540|in_zone|2026-12-08 06:00:00+00:00",
   "Volatility 75 Index|buy|40180.38100|39616.24540|ready|2026-12-08 06:00:00+00:00",
-  "Volatility 75 Index|buy|40180.38100|39616.24540|entry_hit|2026-12-08 06:00:00+00:00"
+  "Volatility 75 Index|buy|40180.38100|39616.24540|entry_hit|2026-12-08 06:00:00+00:00",
+  "USDCAD|buy|1.42257|1.41986|approaching|"
  ],
  "tg_offset": 0,
  "unresolved_reported": true
