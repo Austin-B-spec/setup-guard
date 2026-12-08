@@ -17,7 +17,8 @@
   "AUDUSD|buy|0.65806|0.65591|in_zone|2026-12-04 06:00:00+00:00",
   "AUDUSD|sell|0.66302|0.66203|approaching|",
   "Volatility 75 Index|buy|40180.38100|39616.24540|approaching|",
-  "Volatility 75 Index|buy|40180.38100|39616.24540|in_zone|2026-12-08 06:00:00+00:00"
+  "Volatility 75 Index|buy|40180.38100|39616.24540|in_zone|2026-12-08 06:00:00+00:00",
+  "Volatility 75 Index|buy|40180.38100|39616.24540|ready|2026-12-08 06:00:00+00:00"
  ],
  "tg_offset": 0,
  "unresolved_reported": true
