@@ -24,7 +24,8 @@
   "NZDJPY|sell|87.75400|87.59700|in_zone|2026-12-09 01:00:00+00:00",
   "NZDJPY|sell|87.75400|87.59700|approaching|",
   "GBPJPY|sell|210.42100|210.07900|approaching|",
-  "GBPJPY|sell|210.42100|210.07900|in_zone|2026-12-09 10:30:00+00:00"
+  "GBPJPY|sell|210.42100|210.07900|in_zone|2026-12-09 10:30:00+00:00",
+  "NZDJPY|sell|87.75400|87.59700|in_zone|2026-12-09 13:45:00+00:00"
  ],
  "tg_offset": 0,
  "unresolved_reported": true
