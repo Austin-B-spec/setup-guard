@@ -22,7 +22,8 @@
   "Volatility 75 Index|buy|40180.38100|39616.24540|entry_hit|2026-12-08 06:00:00+00:00",
   "USDCAD|buy|1.42257|1.41986|approaching|",
   "NZDJPY|sell|87.75400|87.59700|in_zone|2026-12-09 01:00:00+00:00",
-  "NZDJPY|sell|87.75400|87.59700|approaching|"
+  "NZDJPY|sell|87.75400|87.59700|approaching|",
+  "GBPJPY|sell|210.42100|210.07900|approaching|"
  ],
  "tg_offset": 0,
  "unresolved_reported": true
