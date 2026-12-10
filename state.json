@@ -28,7 +28,8 @@
   "NZDJPY|sell|87.75400|87.59700|in_zone|2026-12-09 13:45:00+00:00",
   "USDCAD|buy|1.42257|1.41986|in_zone|2026-12-09 14:15:00+00:00",
   "NZDJPY|sell|87.75400|87.59700|entry_hit|2026-12-09 13:45:00+00:00",
-  "NZDJPY|sell|87.75400|87.59700|in_zone|2026-12-09 21:15:00+00:00"
+  "NZDJPY|sell|87.75400|87.59700|in_zone|2026-12-09 21:15:00+00:00",
+  "Volatility 75 Index|buy|41288.18110|40666.83780|approaching|"
  ],
  "tg_offset": 0,
  "unresolved_reported": true
