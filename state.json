@@ -30,7 +30,8 @@
   "NZDJPY|sell|87.75400|87.59700|entry_hit|2026-12-09 13:45:00+00:00",
   "NZDJPY|sell|87.75400|87.59700|in_zone|2026-12-09 21:15:00+00:00",
   "Volatility 75 Index|buy|41288.18110|40666.83780|approaching|",
-  "XAUUSD|sell|3854.06000|3742.51000|approaching|"
+  "XAUUSD|sell|3854.06000|3742.51000|approaching|",
+  "XAGUSD|sell|48.70750|45.03250|approaching|"
  ],
  "tg_offset": 0,
  "unresolved_reported": true
