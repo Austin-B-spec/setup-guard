@@ -32,7 +32,8 @@
   "Volatility 75 Index|buy|41288.18110|40666.83780|approaching|",
   "XAUUSD|sell|3854.06000|3742.51000|approaching|",
   "XAGUSD|sell|48.70750|45.03250|approaching|",
-  "Step Index 200|sell|11422.00000|11383.60000|approaching|"
+  "Step Index 200|sell|11422.00000|11383.60000|approaching|",
+  "Step Index 200|sell|11422.00000|11383.60000|in_zone|2026-12-12 09:00:00+00:00"
  ],
  "tg_offset": 0,
  "unresolved_reported": true
