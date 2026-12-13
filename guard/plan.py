@@ -4,7 +4,7 @@ import math
 from .structure import pivots
 
 
-def build_plan(direction, conf, poi, h4, spec, account, min_rr=4):
+def build_plan(direction, conf, poi, h4, spec, account, min_rr=3):
     sign = -1 if direction == "sell" else 1          # sells profit when price falls
     entry = conf["entry"]
     buf = max(poi["atr_h4"] * 0.05, spec.get("spread", 0))
@@ -29,7 +29,7 @@ def build_plan(direction, conf, poi, h4, spec, account, min_rr=4):
             "tp": tp, "rr_tp": rr(tp), "rr1": rr(t1), "rr2": rr(t2),
             "invalidation": conf["failed_swing"]}
     # Varis's target is the draw on liquidity (T2), so the reward isn't fixed:
-    # 1:6, 1:7, sometimes 1:15. The only fixed number is the floor: under 1:4, skip.
+    # 1:6, 1:7, sometimes 1:15. The only fixed number is your floor: under 1:3, skip.
     plan["min_rr"] = min_rr
     plan["weak"] = (plan["rr_tp"] or 0) < min_rr     # measured to his take profit
 

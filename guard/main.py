@@ -139,11 +139,11 @@ async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
         if conf["step"] >= 9:
             spec = (cfg.get("contract_specs") or {}).get(name, {})
             r["plan"] = build_plan(direction, conf, poi, h4, spec, cfg["account"],
-                                   cfg.get("min_reward_risk", 4))
-            if r["plan"]["weak"]:  # Varis's smallest reward is 4x the risk: no READY under that
+                                   cfg.get("min_reward_risk", 3))
+            if r["plan"]["weak"]:  # your smallest reward is 3x the risk: no READY under that
                 r["valid"], r["status"] = False, "SKIP"
                 r["reason"] = (f"reward to the take profit is {r['plan']['rr_tp']}x the risk, "
-                               f"under Varis's {r['plan']['min_rr']}x minimum")
+                               f"under your {r['plan']['min_rr']}x minimum")
         results.append(r)
     return results
 
@@ -233,7 +233,7 @@ def message(r, kind, tz="Africa/Lagos"):
                   f"Draw on liquidity: {fmt(pl['t2'], ref)} ({pl['rr2']}x)",
                   f"Cancel if a 15-min candle body closes beyond {fmt(pl['invalidation'], ref)}"]
         if pl.get("weak"):
-            lines.append(f"⚠️ Reward is under {pl.get('min_rr', 4)}x the risk - Varis skips these")
+            lines.append(f"⚠️ Reward is under {pl.get('min_rr', 3)}x the risk - under your minimum, skip it")
         if pl.get("risk_warning"):
             lines.append("⚠️ " + pl["risk_warning"])
         elif pl.get("lot"):
