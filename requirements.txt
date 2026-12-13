@@ -5,3 +5,4 @@ requests>=2.31
 pyyaml>=6.0
 matplotlib>=3.7
 mplfinance>=0.12.10b0
+anthropic>=1.0

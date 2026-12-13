@@ -4,7 +4,9 @@ import pytest
 from guard.confirm import confirm
 from guard.plan import build_plan
 from guard.poi import find_poi, read_trend
-from guard.structure import bos_events, mirror
+from guard.structure import Bos, bos_events, mirror, trend_from_streak
+from guard.oanda import instrument
+from guard.mt5feed import broker_symbol, make_feed
 
 FIX = "tests/fixtures/gold_{}.csv"
 
@@ -110,3 +112,103 @@ def test_mirror_roundtrip():
     df = bars(SELL_PATH)
     back = mirror(mirror(df))
     assert (back[["open", "high", "low", "close"]].values == df[["open", "high", "low", "close"]].values).all()
+
+
+def _ev(dirs):
+    return [Bos(i, d, 0.0, i) for i, d in enumerate(dirs)]
+
+
+def test_trend_needs_three_breaks_the_same_way():
+    # 4 breaks down = downtrend; then 1 CHoCH + 1 BOS up = bullish STRUCTURE, trend still down
+    trend, k = trend_from_streak(_ev(["down"] * 4 + ["up", "up"]))
+    assert trend == "down" and k == 4
+    # after 3 breaks up the trend itself turns up
+    assert trend_from_streak(_ev(["down"] * 4 + ["up"] * 3))[0] == "up"
+    assert trend_from_streak(_ev(["up", "down"]))[0] is None
+
+
+def test_gold_trend_vs_structure_fields():
+    t = read_trend(load("D1"), load("H4"))
+    assert t["structure"] == "down"
+    assert t["aligned"] == (t["trend"] == "down")
+
+
+def test_true_trading_range_and_premium():
+    p = find_poi("sell", load("D1"), load("H4"))
+    assert p["range_high"] >= p["top"] - 1e-6          # range high = high that caused the break
+    assert p["range_low"] == pytest.approx(p["draw"])  # range low = draw on liquidity
+    assert p["checks"]["in_premium"]                   # sell zone sits above the 50% line
+    assert (p["top"] + p["bottom"]) / 2 > p["range_eq"]
+
+
+def test_buy_range_is_mirrored():
+    d1, h4 = mirror(load("D1")), mirror(load("H4"))
+    p = find_poi("buy", d1, h4)
+    assert p["range_low"] < p["range_high"]
+    assert (p["top"] + p["bottom"]) / 2 < p["range_eq"]   # buy zone in discount
+
+
+def test_oanda_names():
+    assert instrument("XAGUSD") == "XAG_USD"
+    assert instrument("US Tech 100") == "NAS100_USD"
+    assert instrument("Volatility 75 Index") is None
+    assert instrument("BTCUSD") is None
+
+
+def test_broker_symbols_follow_the_broker():
+    exness = {"symbol_suffix": "m", "symbol_map": {"US Tech 100": "USTECm", "UK 100": ""}}
+    assert broker_symbol("XAUUSD", exness) == "XAUUSDm"
+    assert broker_symbol("US Tech 100", exness) == "USTECm"
+    assert broker_symbol("UK 100", exness) is None              # skipped on MT5
+    assert broker_symbol("Volatility 75 Index", exness) is None
+    assert broker_symbol("GBPJPY", {"symbol_suffix": ""}) == "GBPJPY"
+
+
+def test_mt5_off_until_set_up(monkeypatch):
+    monkeypatch.delenv("METAAPI_TOKEN", raising=False)
+    assert make_feed({"enabled": True, "connect": "metaapi"}) is None
+    assert make_feed({"enabled": False}) is None
+
+
+def test_broker_presets_switch_with_one_name():
+    cfg = {"broker": "IC Markets", "brokers": {
+        "IC Markets": {"symbol_suffix": "", "symbol_map": {"US Tech 100": "USTEC"}},
+        "Exness": {"symbol_suffix": "m", "symbol_map": {"US Tech 100": "USTECm"}}}}
+    assert broker_symbol("XAUUSD", cfg) == "XAUUSD"
+    assert broker_symbol("US Tech 100", cfg) == "USTEC"
+    cfg["broker"] = "Exness"
+    assert broker_symbol("XAUUSD", cfg) == "XAUUSDm"
+    assert broker_symbol("US Tech 100", cfg) == "USTECm"
+
+
+def test_config_default_is_free_deriv(monkeypatch):
+    import yaml
+    cfg = yaml.safe_load(open("config.yml"))
+    assert cfg["data_source"] == "deriv"
+    assert cfg["mt5"]["broker"] == "IC Markets"            # ready if he switches to mt5
+    assert broker_symbol("XAGUSD", cfg["mt5"]) == "XAGUSD"
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    from guard.vision import review
+    assert review("X", "sell", {}, {}, None, {}, "/tmp") is None   # no key = no chart check, no cost
+
+
+def test_deriv_default_scan_sends_alert(monkeypatch):
+    """Free path end to end: Deriv candles in -> Varis rules -> Telegram message out."""
+    import asyncio, yaml
+    from guard import main
+    cfg = yaml.safe_load(open("config.yml"))
+    cfg["manual_zones"] = {}          # test the bot's own zone finding
+    d1, h4 = load("D1"), load("H4")
+    shift = pd.Timestamp.now(tz="UTC") - h4["time"].iloc[-1]   # pretend the market is open now
+    d1["time"] += shift
+    h4["time"] += shift
+
+    class FakeFeed:
+        async def candles(self, code, tf, n):
+            return {"D1": d1, "H4": h4, "H1": h4, "M15": h4}[tf]
+
+    res = asyncio.run(main.scan_market(FakeFeed(), "frxXAUUSD", "XAUUSD", cfg))
+    r = next(x for x in res if "conf" in x and x["poi"].get("source") == "auto")
+    assert r["trend"]["source"] == "Deriv"
+    full, short = main.message(r, "in_zone")
+    assert "Prices from Deriv" in full and "Trading range" in full

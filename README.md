@@ -14,15 +14,63 @@ It never places trades. It only watches and tells you.
 
 | Step | What the guard looks for | Timeframe |
 |---|---|---|
-| 1 | Trend: breaks of structure by **body close** (wicks don't count). One break against the trend is treated as a trap. | Daily (4H backup) |
+| 1 | Trend vs structure: breaks of structure by **body close** (wicks don't count). **Structure** = the latest breaks (one break against it is treated as a trap). **Trend** = 3+ breaks the same way. Both agree = high probability; they disagree = low probability (marked in the alert). | Daily (4H backup) |
 | 2 | The most recent break of structure in the trend direction | Daily / 4H |
-| 3 | The order block that caused it, refined to 1H, and its 5 checks: broke structure, swept previous wick, left FVG, sits in the premium/discount of the daily range, liquidity in front | 4H → 1H |
+| 3 | The order block that caused it, refined to 1H, and its 5 checks: broke structure, swept previous wick, left FVG, sits in the premium (sells) / discount (buys) half of the **true trading range** (the high that caused the last break to the low after it), liquidity in front | 4H → 1H |
 | 4 | Price comes back into the zone | 15m |
 | 5 | Liquidity sweep (wick takes a 15m high/low, closes back inside) | 15m |
 | 6 | Sweep validated (price takes out the low/high that fed the sweep) | 15m |
 | 7 | Failure to swing (pullback can't beat the sweep extreme) | 15m |
 | 8 | Change in state of delivery (body close beyond the failed swing's origin) | 15m |
 | 9 | Entry block (FVG or order block from the CISD leg) + stop, targets, risk-to-reward, lot size | 15m |
+
+## Prices: free Deriv feed (the default)
+
+The bot reads Deriv's free price feed - no sign-up, no cost. Chart on your
+Deriv MT5 and you see the same market the bot sees (small spread differences
+on forex are possible). Every alert says which feed its prices came from.
+
+## Another MT5 broker (IC Markets, Exness, Goat Funded Trader) - optional, paid
+
+Set `data_source: mt5` and the bot reads candles straight from your MT5 account
+(IC Markets filled in; Exness and Goat Funded Trader ready to switch to), so
+zones, entries and stops are your broker's own numbers. MT5 only runs on
+Windows, so the GitHub robot reaches your account through **MetaApi.cloud**:
+
+1. Sign up at metaapi.cloud and add your IC Markets MT5 login (account number,
+   investor/read-only password, server name). Copy the account ID and your API token.
+2. Add the secrets `METAAPI_TOKEN` and `METAAPI_ACCOUNT_ID`
+   (and `METAAPI_REGION` if MetaApi puts the account outside new-york).
+3. Check the symbol names in `config.yml` → `mt5` → `brokers` match your MT5 Market Watch.
+
+Changing broker later (Exness, Goat Funded Trader): add that login on MetaApi,
+change `METAAPI_ACCOUNT_ID`, and set `mt5` → `broker` to its name. No code change. Running the bot on a Windows PC/VPS with MT5
+open instead? Set `connect: terminal` and it reads whatever account the app
+is logged into.
+
+If MetaApi isn't set up, the bot falls back to OANDA (if `OANDA_API_TOKEN`
+is set) and then Deriv, and every alert says which feed it used.
+
+## OANDA prices (optional)
+
+For charts that use OANDA prices (e.g. `OANDA:XAGUSD`), set `data_source: oanda`.
+OANDA doesn't open accounts for every country, so check it accepts yours first.
+
+1. Open a free OANDA demo (practice) account and create an API token in its account settings.
+2. Add it as the secret `OANDA_API_TOKEN` (Settings → Secrets and variables → Actions).
+
+Forex, metals and indices then come from OANDA with OANDA's candle times.
+Deriv synthetics (Volatility 75, Step Index) and crypto still come from Deriv.
+Every alert says which feed its prices came from.
+
+## Chart check (Claude looks at the charts)
+
+Before a CISD or READY alert, the guard draws the Daily, 4H, 1H and 15m charts
+(zone, trading range, entry, stop, targets) and Claude checks them against
+Varis's rules, like a second trader. The alert then shows TAKE / WAIT / SKIP
+and the problems it saw. Add the secret `ANTHROPIC_API_KEY` to turn it on
+(`vision` in `config.yml`). It costs a few cents per check on the Claude API;
+it only runs for CISD and READY alerts.
 
 ## Messages you get
 

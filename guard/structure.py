@@ -84,6 +84,28 @@ def trend_bias(events):
     return bias, against, choppy
 
 
+def trend_from_streak(events, min_streak: int = 3):
+    """Varis: structure over time in one direction = the TREND.
+    The trend is the direction of the most recent run of at least `min_streak`
+    breaks of structure in a row the same way (he uses 3-4). Shorter runs the
+    other way after it are only structure, not a new trend yet.
+    Returns (trend_dir or None, length of that run)."""
+    runs, cur, n = [], None, 0
+    for e in events:
+        if e.dir == cur:
+            n += 1
+        else:
+            if cur is not None:
+                runs.append((cur, n))
+            cur, n = e.dir, 1
+    if cur is not None:
+        runs.append((cur, n))
+    for d, k in reversed(runs):
+        if k >= min_streak:
+            return d, k
+    return None, 0
+
+
 def atr(df: pd.DataFrame, n: int = 14) -> float:
     h, l, c = df["high"], df["low"], df["close"]
     tr = pd.concat([h - l, (h - c.shift()).abs(), (l - c.shift()).abs()], axis=1).max(axis=1)
@@ -109,5 +131,5 @@ def last_bullish_candle(df: pd.DataFrame, at: int, back: int = 6) -> int:
     return at
 
 
-__all__ = ["Bos", "mirror", "pivots", "bos_events", "trend_bias", "atr",
+__all__ = ["Bos", "mirror", "pivots", "bos_events", "trend_bias", "trend_from_streak", "atr",
            "bearish_fvgs", "last_bullish_candle", "np"]

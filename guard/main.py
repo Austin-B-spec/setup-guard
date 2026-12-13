@@ -19,6 +19,8 @@ from .confirm import confirm
 from .wording import TOTAL, next_rule, now_local, rules_passed, zone_problems
 from .data import Feed, resolve
 from .plan import build_plan
+from .mt5feed import broker_symbol, make_feed
+from .oanda import OandaFeed, instrument
 from .poi import check_manual_zone, find_poi, read_trend
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -59,8 +61,30 @@ def verdict(step, valid=True):
     return {9: "READY", 10: "READY - IN ENTRY"}.get(step, "NEARLY READY" if step in (7, 8) else "WAIT")
 
 
-async def scan_market(feed, code, name, cfg):
-    data = {tf: await feed.candles(code, tf, n) for tf, n in COUNTS.items()}
+async def fetch(feed, code, name, cfg, oanda=None, mt5=None):
+    """Same prices as your chart. In order: your MT5 broker account (when set
+    up), then OANDA (when the OANDA_API_TOKEN secret is set), then Deriv."""
+    sym = broker_symbol(name, cfg.get("mt5") or {}) if mt5 is not None else None
+    if sym:
+        try:
+            return {tf: mt5.candles(sym, tf, n) for tf, n in COUNTS.items()}, f"your MT5 broker ({sym})"
+        except Exception as e:  # fall back rather than miss the market
+            print(f"MT5 {sym}: {e}")
+    inst = instrument(name) if oanda is not None and oanda.ready else None
+    if inst:
+        try:
+            return {tf: oanda.candles(inst, tf, n) for tf, n in COUNTS.items()}, "OANDA"
+        except Exception as e:  # fall back to Deriv rather than miss the market
+            print(f"OANDA {inst}: {e}")
+    if not code:
+        return None, None
+    return {tf: await feed.candles(code, tf, n) for tf, n in COUNTS.items()}, "Deriv"
+
+
+async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
+    data, source = await fetch(feed, code, name, cfg, oanda, mt5)
+    if data is None:
+        return [{"name": name, "status": "no data"}]
     m15_all = data["M15"]
     if m15_all.empty:
         return [{"name": name, "status": "no data"}]
@@ -71,6 +95,7 @@ async def scan_market(feed, code, name, cfg):
     price = float(m15_all["close"].iloc[-1])
 
     trend = read_trend(d1, h4)
+    trend["source"] = source
     results = []
     zones = []
     if trend["bias"] and not trend["choppy"]:
@@ -98,8 +123,9 @@ async def scan_market(feed, code, name, cfg):
 
     for direction, poi in zones:
         conf = confirm(direction, m15, poi) if not poi["dead"] else {"step": 0, "notes": []}
-        r = {"name": name, "code": code, "direction": direction, "trend": trend, "poi": poi,
-             "conf": conf, "price": price, "m15": m15_all}
+        r = {"name": name, "code": code or name, "direction": direction, "trend": trend, "poi": poi,
+             "conf": conf, "price": price, "m15": m15_all,
+             "frames": {"D1": d1, "H4": h4, "H1": h1, "M15": m15_all}}
         failed = [k for k, ok in poi["checks"].items() if not ok]
         r["valid"] = poi["valid"] and not poi["dead"]
         r["status"] = "SKIP" if not r["valid"] else verdict(conf["step"])
@@ -107,6 +133,9 @@ async def scan_market(feed, code, name, cfg):
             r["reason"] = "the zone broke (a 4-hour candle closed through it)"
         elif failed:
             r["reason"] = "zone isn't valid: " + zone_problems(poi["checks"])
+        elif cfg.get("only_high_probability") and trend.get("trend") and not trend.get("aligned"):
+            r["valid"], r["status"] = False, "SKIP"
+            r["reason"] = "low probability: structure and trend disagree"
         if conf["step"] >= 9:
             spec = (cfg.get("contract_specs") or {}).get(name, {})
             r["plan"] = build_plan(direction, conf, poi, h4, spec, cfg["account"])
@@ -164,6 +193,25 @@ def message(r, kind, tz="Africa/Lagos"):
         lines.append("⚠️ Price already used this zone once, so it's weaker")
     if t.get("choch_against"):
         lines.append("⚠️ One break against the trend on the big chart - could be a trap or a turn")
+    if t.get("trend"):
+        if t.get("aligned"):
+            lines.append(f"✅ High probability: trend and structure both point {t['trend']}")
+        else:
+            lines.append(f"⚠️ Low probability: structure is {t.get('structure')} but the trend is "
+                         f"{t['trend']} (Varis still trades these, but they lose more often)")
+    if p.get("range_high") is not None:
+        side_half = "premium (top half)" if side == "sell" else "discount (bottom half)"
+        star = " - at the extreme, best price" if p.get("extreme") else ""
+        lines.append(f"Trading range: {fmt(p['range_low'], ref)} - {fmt(p['range_high'], ref)}, "
+                     f"zone is in the {side_half}{star}")
+    v = r.get("vision")
+    if v:
+        icon = {"take": "👁✅", "wait": "👁⏳", "skip": "👁⛔"}[v["verdict"]]
+        lines.append(f"{icon} Chart check: {v['verdict'].upper()} - {v['summary']}")
+        for prob in v.get("problems", [])[:3]:
+            lines.append(f"   • {prob}")
+    if t.get("source"):
+        lines.append(f"Prices from {t['source']}")
 
     pl = r.get("plan")
     if pl and kind in ("ready", "entry_hit"):
@@ -242,15 +290,19 @@ async def run(test=False):
     want_status = test or any(c in ("status", "/status", "check", "scan") for c in cmds)
 
     results, unresolved = [], []
+    src = cfg.get("data_source") or "oanda"
+    mt5 = make_feed(cfg.get("mt5")) if src == "mt5" else None
+    oanda = OandaFeed() if src in ("mt5", "oanda") else None
     async with Feed() as feed:
         active = await feed.symbols()
         for wanted in cfg["markets"]:
             code, _ = resolve(wanted, active)
-            if not code:
+            if not code and not (oanda and oanda.ready and instrument(wanted)) \
+                    and not (mt5 and broker_symbol(wanted, cfg.get("mt5") or {})):
                 unresolved.append(wanted)
                 continue
             try:
-                results += await scan_market(feed, code, wanted, cfg)
+                results += await scan_market(feed, code, wanted, cfg, oanda, mt5)
             except Exception as e:  # one bad market must not stop the rest
                 results.append({"name": wanted, "status": "error", "reason": str(e)[:120]})
 
@@ -275,6 +327,15 @@ async def run(test=False):
         tag = f"{key}|{kind}|{visit}"
         if not kind or tag in sent or not cfg["alerts"].get(kind):
             continue
+        vcfg = cfg.get("vision") or {}
+        if vcfg.get("enabled") and kind in (vcfg.get("check_on") or ["cisd", "ready"]):
+            from .vision import review
+            r["vision"] = review(r["name"], r["direction"], r["frames"], r["poi"], r.get("plan"),
+                                 r["trend"], tempfile.gettempdir())
+            if r["vision"] and r["vision"]["verdict"] == "skip" and vcfg.get("hold_if_skip"):
+                print(f"chart check held back {tag}: {r['vision']['summary']}")
+                sent.add(tag); sent_list.append(tag)
+                continue
         photo = None
         if kind in ("ready", "entry_hit"):
             try:

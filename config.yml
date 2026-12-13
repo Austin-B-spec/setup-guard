@@ -6,6 +6,61 @@ account:
   balance: 100        # your account size in USD
   risk_pct: 2         # % of the account to risk per trade (rulebook: 1-2%)
 
+# Where prices come from (the bot falls back down this list per market):
+#   "deriv" = Deriv's free feed - FREE, no sign-up, the same prices as your
+#             Deriv MT5 chart (default)
+#   "mt5"   = another MT5 broker account (IC Markets, Exness, Goat ...) - see
+#             mt5: below; needs MetaApi (paid)
+#   "oanda" = OANDA prices (needs the OANDA_API_TOKEN secret)
+data_source: deriv
+
+# Your MT5 account. connect: "metaapi" = from the cloud, laptop can be off
+# (secrets METAAPI_TOKEN + METAAPI_ACCOUNT_ID). "terminal" = the MT5 app on a
+# Windows PC/VPS running this bot. Only used when data_source is mt5.
+# To switch broker: change `broker` to another name below and point
+# METAAPI_ACCOUNT_ID at that login. Check symbol names in your MT5 Market Watch.
+# A market set to "" is skipped on MT5 (and read from Deriv instead).
+mt5:
+  enabled: true
+  connect: metaapi
+  broker: IC Markets
+  brokers:
+    IC Markets:            # IC Markets MT5 (Raw Spread / Standard): XAUUSD, EURUSD, ...
+      symbol_suffix: ""
+      symbol_map:
+        US Tech 100: USTEC
+        Germany 40: DE40
+        UK 100: UK100
+        DXY: ""            # no dollar index
+        BTCUSD: BTCUSD
+        ETHUSD: ETHUSD
+    Exness:                # Exness Standard: XAUUSDm. Pro/Raw/Zero: suffix ""
+      symbol_suffix: "m"
+      symbol_map:
+        US Tech 100: USTECm
+        Germany 40: DE30m
+        UK 100: UK100m
+        DXY: ""
+        BTCUSD: BTCUSDm
+        ETHUSD: ETHUSDm
+    Goat Funded Trader:    # fill in from your Goat MT5 Market Watch when you get it
+      symbol_suffix: ""
+      symbol_map: {}
+
+# Varis: structure in line with trend = high probability. true = only alert
+# high probability setups; false = alert both, low ones are marked.
+only_high_probability: false
+
+# Chart check: before CISD and READY alerts, Claude looks at the Daily, 4H,
+# 1H and 15m charts and checks them against Varis's rules.
+# Needs the ANTHROPIC_API_KEY secret (paid); without it this step is skipped
+# and alerts go out as normal. hold_if_skip: true = don't send an alert
+# the chart check says to skip.
+vision:
+  enabled: true
+  check_on: [cisd, ready]
+  hold_if_skip: false
+
 # Which messages you want. true = send, false = stay quiet.
 alerts:
   approaching: true   # price is getting close to a POI
