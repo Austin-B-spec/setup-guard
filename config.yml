@@ -6,6 +6,10 @@ account:
   balance: 100        # your account size in USD
   risk_pct: 2         # % of the account to risk per trade (rulebook: 1-2%)
 
+# Smallest reward-to-risk to alert on. Varis never takes less than 1:4,
+# so setups under 4x the risk are skipped (no READY alert).
+min_reward_risk: 4
+
 # Where prices come from (the bot falls back down this list per market):
 #   "deriv" = Deriv's free feed - FREE, no sign-up, the same prices as your
 #             Deriv MT5 chart (default)

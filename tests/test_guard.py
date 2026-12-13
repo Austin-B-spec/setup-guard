@@ -212,3 +212,14 @@ def test_deriv_default_scan_sends_alert(monkeypatch):
     assert r["trend"]["source"] == "Deriv"
     full, short = main.message(r, "in_zone")
     assert "Prices from Deriv" in full and "Trading range" in full
+
+
+def test_under_four_to_one_is_skipped():
+    r = confirm("sell", bars(SELL_PATH), ZONE)
+    h4 = bars([(90, 91, 89, 90), (90, 92, 88, 89), (89, 90, 85, 86), (86, 88, 84, 87), (87, 89, 86, 88)])
+    spec, acct = {"value_per_point": 100, "min_lot": 0.01}, {"balance": 100, "risk_pct": 2}
+    pl = build_plan("sell", r, ZONE, h4, spec, acct)              # default minimum is 4x
+    best = max(x for x in (pl["rr1"], pl["rr2"]) if x)
+    assert pl["min_rr"] == 4 and pl["weak"] == (best < 4)
+    assert build_plan("sell", r, ZONE, h4, spec, acct, min_rr=1)["weak"] is False
+    assert build_plan("sell", r, ZONE, h4, spec, acct, min_rr=100)["weak"] is True

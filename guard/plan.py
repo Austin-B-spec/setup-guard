@@ -4,7 +4,7 @@ import math
 from .structure import pivots
 
 
-def build_plan(direction, conf, poi, h4, spec, account):
+def build_plan(direction, conf, poi, h4, spec, account, min_rr=4):
     sign = -1 if direction == "sell" else 1          # sells profit when price falls
     entry = conf["entry"]
     buf = max(poi["atr_h4"] * 0.05, spec.get("spread", 0))
@@ -26,7 +26,8 @@ def build_plan(direction, conf, poi, h4, spec, account):
             "rr1": rr(t1), "rr2": rr(t2),
             "invalidation": conf["failed_swing"]}
     best = max([r for r in (plan["rr1"], plan["rr2"]) if r is not None], default=0)
-    plan["weak"] = best < 2
+    plan["min_rr"] = min_rr
+    plan["weak"] = best < min_rr        # Varis never takes less than 1:4
 
     # lot size for the account
     vpp = spec.get("value_per_point")  # money per 1.0 price move per 1.0 lot
