@@ -340,10 +340,14 @@ async def run(test=False):
             continue
         vcfg = cfg.get("vision") or {}
         if vcfg.get("enabled") and kind in (vcfg.get("check_on") or ["cisd", "ready"]):
-            from .vision import review
-            r["vision"] = review(r["name"], r["direction"], r["frames"], r["poi"], r.get("plan"),
-                                 r["trend"], tempfile.gettempdir(),
-                                 provider=vcfg.get("provider"), gemini_model=vcfg.get("gemini_model"))
+            try:
+                from .vision import review
+                r["vision"] = review(r["name"], r["direction"], r["frames"], r["poi"], r.get("plan"),
+                                     r["trend"], tempfile.gettempdir(),
+                                     provider=vcfg.get("provider"), gemini_model=vcfg.get("gemini_model"))
+            except Exception as e:  # the chart check must never stop an alert
+                print("chart check error:", e)
+                r["vision"] = None
             if r["vision"] and r["vision"]["verdict"] == "skip" and vcfg.get("hold_if_skip"):
                 print(f"chart check held back {tag}: {r['vision']['summary']}")
                 sent.add(tag); sent_list.append(tag)
@@ -364,8 +368,11 @@ async def run(test=False):
         text = summary(results, unresolved)
         vcfg = cfg.get("vision") or {}
         if test and vcfg.get("enabled"):
-            from .vision import self_test
-            line = self_test(results, tempfile.gettempdir(), vcfg.get("provider"), vcfg.get("gemini_model"))
+            try:
+                from .vision import self_test
+                line = self_test(results, tempfile.gettempdir(), vcfg.get("provider"), vcfg.get("gemini_model"))
+            except Exception as e:
+                line = f"👁 Chart check did NOT work: {type(e).__name__}: {str(e)[:100]}"
             print(line)
             text += "\n\n" + line
         notify.telegram(text)
