@@ -142,7 +142,7 @@ async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
                                    cfg.get("min_reward_risk", 4))
             if r["plan"]["weak"]:  # Varis's smallest reward is 4x the risk: no READY under that
                 r["valid"], r["status"] = False, "SKIP"
-                r["reason"] = (f"reward to the draw on liquidity is {r['plan']['rr2']}x the risk, "
+                r["reason"] = (f"reward to the take profit is {r['plan']['rr_tp']}x the risk, "
                                f"under Varis's {r['plan']['min_rr']}x minimum")
         results.append(r)
     return results
@@ -195,8 +195,8 @@ def message(r, kind, tz="Africa/Lagos"):
     if step < 9 and p.get("draw") is not None:
         est = estimate_rr(r["direction"], p)
         if est:
-            lines.append(f"Target: draw on liquidity {fmt(p['draw'], ref)} - about {est}x the risk "
-                         f"(exact number comes with the entry)")
+            lines.append(f"Draw on liquidity: {fmt(p['draw'], ref)} - up to about {est}x the risk "
+                         f"(exact take profit comes with the entry)")
     lines.append(f"Trend: {t.get('bias') or '?'}"
                  f" on the {'daily' if t.get('tf') == 'D1' else '4-hour' if t.get('tf') == 'H4' else t.get('tf')} chart")
     if p.get("tapped_before"):
@@ -229,8 +229,8 @@ def message(r, kind, tz="Africa/Lagos"):
         lines += ["",
                   f"Entry: {fmt(pl['entry'], ref)} (entry block {fmt(b['bottom'], ref)} - {fmt(b['top'], ref)})",
                   f"Stop loss: {fmt(pl['stop'], ref)} (tighter option {fmt(pl['stop_tight'], ref)})",
-                  f"Target: draw on liquidity {fmt(pl['t2'], ref)} - reward {pl['rr2']}x the risk",
-                  f"Safer first profit: {fmt(pl['t1'], ref)} (internal liquidity, {pl['rr1']}x)",
+                  f"Take profit: {fmt(pl['tp'], ref)} (last level before the draw on liquidity) - reward {pl['rr_tp']}x the risk",
+                  f"Draw on liquidity: {fmt(pl['t2'], ref)} ({pl['rr2']}x)",
                   f"Cancel if a 15-min candle body closes beyond {fmt(pl['invalidation'], ref)}"]
         if pl.get("weak"):
             lines.append(f"⚠️ Reward is under {pl.get('min_rr', 4)}x the risk - Varis skips these")

@@ -219,8 +219,9 @@ def test_under_four_to_one_is_skipped():
     h4 = bars([(90, 91, 89, 90), (90, 92, 88, 89), (89, 90, 85, 86), (86, 88, 84, 87), (87, 89, 86, 88)])
     spec, acct = {"value_per_point": 100, "min_lot": 0.01}, {"balance": 100, "risk_pct": 2}
     pl = build_plan("sell", r, ZONE, h4, spec, acct)              # default minimum is 4x
-    assert pl["t2"] == ZONE["draw"]                                # target = draw on liquidity
-    assert pl["min_rr"] == 4 and pl["weak"] == (pl["rr2"] < 4)
+    assert pl["t2"] == ZONE["draw"]                                # draw on liquidity
+    assert ZONE["draw"] <= pl["tp"] <= pl["t1"]                    # TP: last level before the draw
+    assert pl["min_rr"] == 4 and pl["weak"] == (pl["rr_tp"] < 4)
     assert build_plan("sell", r, ZONE, h4, spec, acct, min_rr=1)["weak"] is False
     assert build_plan("sell", r, ZONE, h4, spec, acct, min_rr=100)["weak"] is True
 
@@ -233,3 +234,13 @@ def test_reward_is_not_fixed_it_follows_the_draw():
     assert estimate_rr("sell", zone) == 6.0         # nearer draw -> 1:6
     buy = {"top": 10.0, "bottom": 0.0, "draw": 40.0}
     assert estimate_rr("buy", buy) == 7.0
+
+
+def test_take_profit_is_last_level_before_the_draw():
+    r = confirm("sell", bars(SELL_PATH), ZONE)                    # entry below 104, draw at 80
+    # 4H swing lows at 95 (near) and 84 (last one before the draw at 80)
+    h4 = bars([(96, 97, 96, 96), (96, 97, 95, 96.5), (96.5, 97, 96, 96.2),
+               (96, 96.5, 88, 89), (89, 90, 84, 85), (85, 88, 85, 87), (87, 88, 86, 87)])
+    pl = build_plan("sell", r, ZONE, h4, {}, {"balance": 100, "risk_pct": 2})
+    assert pl["tp"] == 84.0 and pl["t2"] == 80.0
+    assert pl["rr_tp"] < pl["rr2"]
