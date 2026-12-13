@@ -49,6 +49,9 @@ jobs:
           WHATSAPP_APIKEY: ${{ secrets.WHATSAPP_APIKEY }}
           OANDA_API_TOKEN: ${{ secrets.OANDA_API_TOKEN }}       # optional: same prices as your OANDA chart
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # optional: Claude checks the charts
+          METAAPI_TOKEN: ${{ secrets.METAAPI_TOKEN }}           # optional: read your own MT5 account
+          METAAPI_ACCOUNT_ID: ${{ secrets.METAAPI_ACCOUNT_ID }}
+          METAAPI_REGION: ${{ secrets.METAAPI_REGION }}
           TEST_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.test }}
           GH_TOKEN: ${{ github.token }}
         run: |

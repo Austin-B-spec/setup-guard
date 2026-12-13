@@ -24,7 +24,28 @@ It never places trades. It only watches and tells you.
 | 8 | Change in state of delivery (body close beyond the failed swing's origin) | 15m |
 | 9 | Entry block (FVG or order block from the CISD leg) + stop, targets, risk-to-reward, lot size | 15m |
 
-## Same prices as your chart (OANDA)
+## Same prices as your chart (your Exness MT5 account)
+
+By default the bot reads candles straight from your **Exness** MT5 account, so
+zones, entries and stops are your broker's own numbers. MT5 only runs on
+Windows, so the GitHub robot reaches your account through **MetaApi.cloud**:
+
+1. Sign up at metaapi.cloud and add your Exness MT5 login (account number,
+   investor/read-only password, server name). Copy the account ID and your API token.
+2. Add the secrets `METAAPI_TOKEN` and `METAAPI_ACCOUNT_ID`
+   (and `METAAPI_REGION` if MetaApi puts the account outside new-york).
+3. Check the symbol names in `config.yml` → `mt5` match your Exness Market Watch.
+
+Changing broker later (e.g. Goat Funded Trader): add that login on MetaApi,
+change `METAAPI_ACCOUNT_ID`, and update `mt5` → `broker`, `symbol_suffix`,
+`symbol_map`. No code change. Running the bot on a Windows PC/VPS with MT5
+open instead? Set `connect: terminal` and it reads whatever account the app
+is logged into.
+
+Until MetaApi is set up, the bot falls back to OANDA (if `OANDA_API_TOKEN`
+is set) and then Deriv, and every alert says which feed it used.
+
+## OANDA prices (fallback)
 
 Your chart on thefreechart.com uses OANDA prices (e.g. `OANDA:XAGUSD`). Deriv's
 free feed is a different price source, and its daily candle starts at midnight

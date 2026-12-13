@@ -19,6 +19,7 @@ from .confirm import confirm
 from .wording import TOTAL, next_rule, now_local, rules_passed, zone_problems
 from .data import Feed, resolve
 from .plan import build_plan
+from .mt5feed import broker_symbol, make_feed
 from .oanda import OandaFeed, instrument
 from .poi import check_manual_zone, find_poi, read_trend
 
@@ -60,9 +61,15 @@ def verdict(step, valid=True):
     return {9: "READY", 10: "READY - IN ENTRY"}.get(step, "NEARLY READY" if step in (7, 8) else "WAIT")
 
 
-async def fetch(feed, code, name, cfg, oanda=None):
-    """Same prices as your chart: OANDA when it carries the market and the
-    OANDA_API_TOKEN secret is set, otherwise Deriv's free feed."""
+async def fetch(feed, code, name, cfg, oanda=None, mt5=None):
+    """Same prices as your chart. In order: your MT5 broker account (when set
+    up), then OANDA (when the OANDA_API_TOKEN secret is set), then Deriv."""
+    sym = broker_symbol(name, cfg.get("mt5") or {}) if mt5 is not None else None
+    if sym:
+        try:
+            return {tf: mt5.candles(sym, tf, n) for tf, n in COUNTS.items()}, f"your MT5 broker ({sym})"
+        except Exception as e:  # fall back rather than miss the market
+            print(f"MT5 {sym}: {e}")
     inst = instrument(name) if oanda is not None and oanda.ready else None
     if inst:
         try:
@@ -74,8 +81,8 @@ async def fetch(feed, code, name, cfg, oanda=None):
     return {tf: await feed.candles(code, tf, n) for tf, n in COUNTS.items()}, "Deriv"
 
 
-async def scan_market(feed, code, name, cfg, oanda=None):
-    data, source = await fetch(feed, code, name, cfg, oanda)
+async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
+    data, source = await fetch(feed, code, name, cfg, oanda, mt5)
     if data is None:
         return [{"name": name, "status": "no data"}]
     m15_all = data["M15"]
@@ -283,16 +290,19 @@ async def run(test=False):
     want_status = test or any(c in ("status", "/status", "check", "scan") for c in cmds)
 
     results, unresolved = [], []
-    oanda = OandaFeed() if (cfg.get("data_source") or "oanda") == "oanda" else None
+    src = cfg.get("data_source") or "oanda"
+    mt5 = make_feed(cfg.get("mt5")) if src == "mt5" else None
+    oanda = OandaFeed() if src in ("mt5", "oanda") else None
     async with Feed() as feed:
         active = await feed.symbols()
         for wanted in cfg["markets"]:
             code, _ = resolve(wanted, active)
-            if not code and not (oanda and oanda.ready and instrument(wanted)):
+            if not code and not (oanda and oanda.ready and instrument(wanted)) \
+                    and not (mt5 and broker_symbol(wanted, cfg.get("mt5") or {})):
                 unresolved.append(wanted)
                 continue
             try:
-                results += await scan_market(feed, code, wanted, cfg, oanda)
+                results += await scan_market(feed, code, wanted, cfg, oanda, mt5)
             except Exception as e:  # one bad market must not stop the rest
                 results.append({"name": wanted, "status": "error", "reason": str(e)[:120]})
 

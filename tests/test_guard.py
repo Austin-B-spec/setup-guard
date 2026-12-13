@@ -6,6 +6,7 @@ from guard.plan import build_plan
 from guard.poi import find_poi, read_trend
 from guard.structure import Bos, bos_events, mirror, trend_from_streak
 from guard.oanda import instrument
+from guard.mt5feed import broker_symbol, make_feed
 
 FIX = "tests/fixtures/gold_{}.csv"
 
@@ -152,3 +153,18 @@ def test_oanda_names():
     assert instrument("US Tech 100") == "NAS100_USD"
     assert instrument("Volatility 75 Index") is None
     assert instrument("BTCUSD") is None
+
+
+def test_broker_symbols_follow_the_broker():
+    exness = {"symbol_suffix": "m", "symbol_map": {"US Tech 100": "USTECm", "UK 100": ""}}
+    assert broker_symbol("XAUUSD", exness) == "XAUUSDm"
+    assert broker_symbol("US Tech 100", exness) == "USTECm"
+    assert broker_symbol("UK 100", exness) is None              # skipped on MT5
+    assert broker_symbol("Volatility 75 Index", exness) is None
+    assert broker_symbol("GBPJPY", {"symbol_suffix": ""}) == "GBPJPY"
+
+
+def test_mt5_off_until_set_up(monkeypatch):
+    monkeypatch.delenv("METAAPI_TOKEN", raising=False)
+    assert make_feed({"enabled": True, "connect": "metaapi"}) is None
+    assert make_feed({"enabled": False}) is None

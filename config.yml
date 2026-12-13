@@ -6,10 +6,34 @@ account:
   balance: 100        # your account size in USD
   risk_pct: 2         # % of the account to risk per trade (rulebook: 1-2%)
 
-# Where prices come from. "oanda" = the same OANDA prices your chart on
-# thefreechart.com shows (needs the OANDA_API_TOKEN secret; markets OANDA
-# doesn't have, like Volatility 75, still use Deriv). "deriv" = Deriv only.
-data_source: oanda
+# Where prices come from (the bot falls back down this list per market):
+#   "mt5"   = your own MT5 broker account (Goat, Exness, ...) - see mt5: below
+#   "oanda" = the OANDA prices your thefreechart.com chart shows
+#             (needs the OANDA_API_TOKEN secret)
+#   "deriv" = Deriv's free feed only
+data_source: mt5
+
+# Your MT5 account - set up for EXNESS by default (your chart's pairs).
+# connect: "metaapi" = from the cloud, laptop can be off
+# (secrets METAAPI_TOKEN + METAAPI_ACCOUNT_ID). "terminal" = the MT5 app on
+# a Windows PC/VPS running this bot. Until it's set up, the bot uses OANDA/Deriv.
+# Switching broker = change the login on MetaApi (or in the MT5 app). Then set
+# the broker's symbol names here: Exness adds "m" (XAUUSDm); fill symbol_map for
+# indices. A market set to "" is skipped on MT5.
+mt5:
+  enabled: true
+  connect: metaapi
+  broker: Exness
+  symbol_suffix: "m"     # Exness Standard accounts: XAUUSDm. Pro/Raw/Zero: ""
+  symbol_map:            # check these names in your Exness MT5 Market Watch
+    US Tech 100: USTECm
+    Germany 40: DE30m
+    UK 100: UK100m
+    DXY: ""              # Exness has no dollar index: skipped on MT5
+    BTCUSD: BTCUSDm
+    ETHUSD: ETHUSDm
+  # Goat Funded Trader later: change broker, symbol_suffix and symbol_map to
+  # its names, and point METAAPI_ACCOUNT_ID at the Goat login.
 
 # Varis: structure in line with trend = high probability. true = only alert
 # high probability setups; false = alert both, low ones are marked.
