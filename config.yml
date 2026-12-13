@@ -7,14 +7,16 @@ account:
   risk_pct: 2         # % of the account to risk per trade (rulebook: 1-2%)
 
 # Where prices come from (the bot falls back down this list per market):
-#   "mt5"   = your own MT5 broker account (IC Markets now; Exness, Goat ...) - see mt5: below
+#   "deriv" = Deriv's free feed - FREE, no sign-up, the same prices as your
+#             Deriv MT5 chart (default)
+#   "mt5"   = another MT5 broker account (IC Markets, Exness, Goat ...) - see
+#             mt5: below; needs MetaApi (paid)
 #   "oanda" = OANDA prices (needs the OANDA_API_TOKEN secret)
-#   "deriv" = Deriv's free feed only
-data_source: mt5
+data_source: deriv
 
 # Your MT5 account. connect: "metaapi" = from the cloud, laptop can be off
 # (secrets METAAPI_TOKEN + METAAPI_ACCOUNT_ID). "terminal" = the MT5 app on a
-# Windows PC/VPS running this bot. Until it's set up, the bot uses Deriv.
+# Windows PC/VPS running this bot. Only used when data_source is mt5.
 # To switch broker: change `broker` to another name below and point
 # METAAPI_ACCOUNT_ID at that login. Check symbol names in your MT5 Market Watch.
 # A market set to "" is skipped on MT5 (and read from Deriv instead).
@@ -51,7 +53,8 @@ only_high_probability: false
 
 # Chart check: before CISD and READY alerts, Claude looks at the Daily, 4H,
 # 1H and 15m charts and checks them against Varis's rules.
-# Needs the ANTHROPIC_API_KEY secret. hold_if_skip: true = don't send an alert
+# Needs the ANTHROPIC_API_KEY secret (paid); without it this step is skipped
+# and alerts go out as normal. hold_if_skip: true = don't send an alert
 # the chart check says to skip.
 vision:
   enabled: true

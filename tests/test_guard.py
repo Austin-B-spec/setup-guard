@@ -181,8 +181,33 @@ def test_broker_presets_switch_with_one_name():
     assert broker_symbol("US Tech 100", cfg) == "USTECm"
 
 
-def test_config_default_is_ic_markets():
+def test_config_default_is_free_deriv(monkeypatch):
     import yaml
     cfg = yaml.safe_load(open("config.yml"))
-    assert cfg["data_source"] == "mt5" and cfg["mt5"]["broker"] == "IC Markets"
+    assert cfg["data_source"] == "deriv"
+    assert cfg["mt5"]["broker"] == "IC Markets"            # ready if he switches to mt5
     assert broker_symbol("XAGUSD", cfg["mt5"]) == "XAGUSD"
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    from guard.vision import review
+    assert review("X", "sell", {}, {}, None, {}, "/tmp") is None   # no key = no chart check, no cost
+
+
+def test_deriv_default_scan_sends_alert(monkeypatch):
+    """Free path end to end: Deriv candles in -> Varis rules -> Telegram message out."""
+    import asyncio, yaml
+    from guard import main
+    cfg = yaml.safe_load(open("config.yml"))
+    d1, h4 = load("D1"), load("H4")
+    shift = pd.Timestamp.now(tz="UTC") - h4["time"].iloc[-1]   # pretend the market is open now
+    d1["time"] += shift
+    h4["time"] += shift
+
+    class FakeFeed:
+        async def candles(self, code, tf, n):
+            return {"D1": d1, "H4": h4, "H1": h4, "M15": h4}[tf]
+
+    res = asyncio.run(main.scan_market(FakeFeed(), "frxXAUUSD", "XAUUSD", cfg))
+    r = next(x for x in res if "conf" in x and x["poi"].get("source") == "auto")
+    assert r["trend"]["source"] == "Deriv"
+    full, short = main.message(r, "in_zone")
+    assert "Prices from Deriv" in full and "Trading range" in full

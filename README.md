@@ -24,10 +24,16 @@ It never places trades. It only watches and tells you.
 | 8 | Change in state of delivery (body close beyond the failed swing's origin) | 15m |
 | 9 | Entry block (FVG or order block from the CISD leg) + stop, targets, risk-to-reward, lot size | 15m |
 
-## Same prices as your chart: your own MT5 account (IC Markets, the default)
+## Prices: free Deriv feed (the default)
 
-By default the bot reads candles straight from your **IC Markets** MT5 account
-(Exness and Goat Funded Trader are ready to switch to), so
+The bot reads Deriv's free price feed - no sign-up, no cost. Chart on your
+Deriv MT5 and you see the same market the bot sees (small spread differences
+on forex are possible). Every alert says which feed its prices came from.
+
+## Another MT5 broker (IC Markets, Exness, Goat Funded Trader) - optional, paid
+
+Set `data_source: mt5` and the bot reads candles straight from your MT5 account
+(IC Markets filled in; Exness and Goat Funded Trader ready to switch to), so
 zones, entries and stops are your broker's own numbers. MT5 only runs on
 Windows, so the GitHub robot reaches your account through **MetaApi.cloud**:
 
