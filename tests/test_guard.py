@@ -270,7 +270,7 @@ def test_gemini_looks_at_four_chart_pictures(monkeypatch, tmp_path):
     """The bot sends Gemini the Daily, 4H, 1H and 15m pictures and reads its verdict."""
     import io, json, urllib.request
     from guard import vision
-    monkeypatch.setenv("GEMINI_API_KEY", "free-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "free-key\n")         # pasted with a newline
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     seen = []
 

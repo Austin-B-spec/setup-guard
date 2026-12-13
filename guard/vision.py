@@ -151,7 +151,7 @@ def _parse_json(text):
 
 def _ask_gemini(images, ask, models=None, timeout=60):
     """Google Gemini, free tier. Plain HTTPS, no extra package."""
-    key = os.getenv("GEMINI_API_KEY")
+    key = (os.getenv("GEMINI_API_KEY") or "").strip()  # a pasted key often ends in a newline
     parts = []
     for label, png in images:
         parts += [{"text": f"{label} chart:"},
@@ -205,7 +205,8 @@ def _ask_claude(images, ask):
 
 def pick_provider(preferred=None):
     """gemini (free) when its key is set, else claude when its key is set, else None."""
-    have = {"gemini": bool(os.getenv("GEMINI_API_KEY")), "claude": bool(os.getenv("ANTHROPIC_API_KEY"))}
+    have = {"gemini": bool((os.getenv("GEMINI_API_KEY") or "").strip()),
+            "claude": bool((os.getenv("ANTHROPIC_API_KEY") or "").strip())}
     if preferred in have and have[preferred]:
         return preferred
     return next((p for p in ("gemini", "claude") if have[p]), None)
