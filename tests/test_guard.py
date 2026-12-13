@@ -197,6 +197,7 @@ def test_deriv_default_scan_sends_alert(monkeypatch):
     import asyncio, yaml
     from guard import main
     cfg = yaml.safe_load(open("config.yml"))
+    cfg["manual_zones"] = {}          # test the bot's own zone finding
     d1, h4 = load("D1"), load("H4")
     shift = pd.Timestamp.now(tz="UTC") - h4["time"].iloc[-1]   # pretend the market is open now
     d1["time"] += shift
