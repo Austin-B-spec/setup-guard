@@ -355,3 +355,68 @@ def test_new_zone_alert_comes_before_price_arrives():
     from guard.main import alert_for
     assert alert_for({"conf": {"step": 2}}) == "new_zone"
     assert alert_for({"conf": {"step": 3}}) == "approaching"
+
+
+def test_lot_size_per_market():
+    from guard.risk import lot_size, spec_for, usd_rates
+    rates = usd_rates({"GBPUSD": 1.25, "GBPJPY": 187.5, "USDCAD": 1.4, "XAUUSD": 2400.0})
+    assert abs(rates["JPY"] - 1 / 150) < 1e-9 and abs(rates["CAD"] - 1 / 1.4) < 1e-9
+    acct = {"balance": 100, "risk_pct": 2}                       # risk $2
+    gold = spec_for("XAUUSD", {}, rates)
+    assert lot_size(2400, 2410, gold, acct) == (0.01, 10.0,
+                                                "even the smallest lot (0.01) risks $10.00 = 10% of your account")
+    eu = spec_for("EURUSD", {}, rates)                           # $10 per pip per lot
+    assert lot_size(1.1000, 1.0980, eu, acct)[:2] == (0.01, 2.0)
+    gj = spec_for("GBPJPY", {}, rates)                           # yen turned into dollars
+    assert round(gj["value_per_point"], 2) == round(100000 / 150, 2)
+    v75 = spec_for("Volatility 75 Index", {}, rates)
+    assert lot_size(1000, 1100, v75, acct)[:2] == (0.02, 2.0)   # Deriv synthetic: $1 per point
+    assert spec_for("XYZ", {}, rates) is None
+
+
+def test_journal_follows_a_trade_to_win_or_loss(monkeypatch):
+    from guard import journal
+    state = {}
+    r = {"name": "XAUUSD", "direction": "sell",
+         "plan": {"entry": 100.0, "stop": 105.0, "tp": 85.0, "rr_tp": 3.0}}
+    t = journal.add_trade(state, r, when=pd.Timestamp("2026-12-14 08:00", tz="UTC"))
+    assert t["status"] == "waiting" and journal.add_trade(state, r) is None   # no doubles
+    win = bars([(95, 96, 94, 95), (96, 101, 95, 99), (99, 99, 90, 91), (91, 92, 84, 86)],
+               start="2026-12-14 08:15")
+    done = journal.update(state, {"XAUUSD": win})
+    assert [x["status"] for x in done] == ["win"] and done[0]["result_r"] == 3.0
+    assert "WIN" in journal.result_message(done[0], lambda x, ref=None: f"{x:.2f}")
+
+    r2 = {"name": "EURUSD", "direction": "buy",
+          "plan": {"entry": 1.10, "stop": 1.09, "tp": 1.14, "rr_tp": 4.0}}
+    journal.add_trade(state, r2, when=pd.Timestamp("2026-12-14 08:00", tz="UTC"))
+    loss = bars([(1.105, 1.106, 1.099, 1.100), (1.100, 1.101, 1.085, 1.088)], start="2026-12-14 08:15")
+    done = journal.update(state, {"EURUSD": loss})
+    assert done[0]["status"] == "loss" and done[0]["result_r"] == -1.0
+
+    s = journal.weekly_summary(state, now=pd.Timestamp("2026-12-15", tz="UTC").to_pydatetime())
+    assert "wins 1, losses 1" in s and "Win rate: 50%" in s and "+2.0R" in s
+
+
+def test_daily_loss_limit_counts_todays_losses():
+    from guard import journal
+    now = pd.Timestamp.now(tz="UTC").isoformat()
+    state = {"journal": [{"status": "loss", "closed": now}, {"status": "loss", "closed": now},
+                         {"status": "win", "closed": now}]}
+    assert journal.losses_today(state) == 2
+
+
+def test_quiet_hours_hold_then_send(monkeypatch):
+    from guard import main
+    cfg = {"quiet_hours": {"enabled": True, "start": "22:00", "end": "07:00"}}
+    lagos = lambda hm: pd.Timestamp(f"2026-12-14 {hm}", tz="Africa/Lagos")
+    assert main.in_quiet_hours(cfg, lagos("23:30")) and main.in_quiet_hours(cfg, lagos("06:59"))
+    assert not main.in_quiet_hours(cfg, lagos("07:00")) and not main.in_quiet_hours(cfg, lagos("15:00"))
+    assert not main.in_quiet_hours({"quiet_hours": {"enabled": False}}, lagos("23:30"))
+    sent = []
+    monkeypatch.setattr(main.notify, "send", lambda full, short=None, photo=None: sent.append(full) or True)
+    state = {}
+    night = main.Outbox(cfg, state, lagos("23:30"))
+    assert night.send("READY alert") and sent == [] and len(state["held"]) == 1   # held, not sent
+    main.Outbox(cfg, state, lagos("08:00")).flush()
+    assert sent[-1] == "READY alert" and state["held"] == []

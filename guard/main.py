@@ -19,6 +19,8 @@ from .confirm import confirm
 from .wording import TOTAL, next_rule, now_local, rules_passed, zone_problems
 from .data import Feed, resolve
 from .plan import build_plan, estimate_rr, planned_levels  # noqa: F401
+from .risk import lot_size, spec_for, usd_rates
+from . import journal
 from .mt5feed import broker_symbol, make_feed
 from .oanda import OandaFeed, instrument
 from .poi import check_manual_zone, find_poi, read_trend
@@ -163,6 +165,59 @@ def _side(r):
     return r["direction"].lower()
 
 
+def in_quiet_hours(cfg, now=None):
+    """True inside your quiet hours (e.g. 22:00-07:00, can cross midnight)."""
+    q = cfg.get("quiet_hours") or {}
+    if not q.get("enabled"):
+        return False
+    t = (now or pd.Timestamp.now(tz=q.get("tz", "Africa/Lagos"))).strftime("%H:%M")
+    start, end = str(q.get("start", "22:00")), str(q.get("end", "07:00"))
+    return (start <= t < end) if start < end else (t >= start or t < end)
+
+
+class Outbox:
+    """Sends messages, or holds them during quiet hours and sends them after."""
+
+    def __init__(self, cfg, state, now=None):
+        self.state, self.quiet = state, in_quiet_hours(cfg, now)
+        self.held = state.setdefault("held", [])
+
+    def send(self, full, short=None, photo=None):
+        if self.quiet:
+            self.held.append({"full": full, "short": short})
+            self.state["held"] = self.held[-30:]
+            return True
+        return notify.send(full, short, photo)
+
+    def flush(self):
+        """After quiet hours: send what came in while they were on."""
+        if self.quiet or not self.held:
+            return
+        notify.send(f"⏰ {len(self.held)} message(s) came in during your quiet hours:")
+        for h in list(self.held):
+            if notify.send(h["full"], h.get("short")):
+                self.held.remove(h)
+        self.state["held"] = self.held
+
+
+def lot_line(r, entry, stop, planned=False):
+    """'Lot size: 0.02 (risk about $2.00 = 2% of $100)' for the alert."""
+    acct = r.get("account") or {}
+    if not acct:
+        return None
+    want = acct.get("balance", 0) * acct.get("risk_pct", 1) / 100
+    base = f"{acct.get('risk_pct')}% of ${acct.get('balance'):,}"
+    got = lot_size(entry, stop, r.get("spec"), acct)
+    tag = " (planned)" if planned else ""
+    if not got:
+        return f"Lot size: work it out on MT5 so you risk ${want:.2f} ({base}){tag}"
+    lot, money, warn = got
+    line = f"Lot size: {lot:g}{tag} - risks about ${money:.2f} ({base})"
+    if warn:
+        line += f"\n⚠️ Careful: {warn}"
+    return line
+
+
 def message(r, kind, tz="Africa/Lagos"):
     """One alert, in plain words. Returns (full Telegram text, short WhatsApp text)."""
     p, c, t = r["poi"], r["conf"], r["trend"]
@@ -209,6 +264,9 @@ def message(r, kind, tz="Africa/Lagos"):
                 lines.append(f"Draw on liquidity: {fmt(pv['draw'], ref)}")
             if pv["rr_tp"]:
                 lines.append(f"Reward: about 1:{pv['rr_tp']} (planned)")
+            ll = lot_line(r, pv["entry_low"] / 2 + pv["entry_high"] / 2, pv["stop"], planned=True)
+            if ll:
+                lines.append(ll)
     lines.append(f"Trend: {t.get('bias') or '?'}"
                  f" on the {'daily' if t.get('tf') == 'D1' else '4-hour' if t.get('tf') == 'H4' else t.get('tf')} chart")
     if p.get("tapped_before"):
@@ -249,10 +307,9 @@ def message(r, kind, tz="Africa/Lagos"):
                   f"Cancel if a 15-min candle body closes beyond {fmt(pl['invalidation'], ref)}"]
         if pl.get("weak"):
             lines.append(f"⚠️ Reward is under {pl.get('min_rr', 3)}x the risk - under your minimum, skip it")
-        if pl.get("risk_warning"):
-            lines.append("⚠️ " + pl["risk_warning"])
-        elif pl.get("lot"):
-            lines.append(f"Lot size {pl['lot']} = about ${pl['risk_money']} at risk")
+        ll = lot_line(r, pl["entry"], pl["stop"])
+        if ll:
+            lines.append(ll)
 
     full = "\n".join(lines + [DISCLAIMER])
     short = "\n".join(lines[:3])
@@ -331,6 +388,34 @@ async def run(test=False):
             except Exception as e:  # one bad market must not stop the rest
                 results.append({"name": wanted, "status": "error", "reason": str(e)[:120]})
 
+    tz = "Africa/Lagos"
+    out = Outbox(cfg, state)
+    out.flush()
+
+    # lot size: contract details per market, with live USD rates from this scan
+    rates = usd_rates({r["name"]: r["price"] for r in results if r.get("price")})
+    for r in results:
+        if "conf" in r:
+            r["spec"] = spec_for(r["name"], cfg.get("contract_specs") or {}, rates)
+            r["account"] = cfg["account"]
+
+    # journal: follow the trades that triggered, tell you when they win or lose
+    jcfg = cfg.get("journal") or {}
+    if jcfg.get("enabled", True):
+        finished = journal.update(state, {r["name"]: r["m15"] for r in results if "m15" in r})
+        for t in finished:
+            if t["status"] in ("win", "loss") or jcfg.get("tell_missed"):
+                out.send(journal.result_message(t, fmt))
+
+    # daily loss limit: after N losses today, stop for the day
+    limit = cfg.get("daily_loss_limit") or 0
+    today = str(pd.Timestamp.now(tz=tz).date())
+    stopped = bool(limit) and journal.losses_today(state, tz) >= limit
+    if stopped and state.get("stop_day") != today:
+        if out.send(f"🛑 {limit} losing trades today. Stop for today, Bestie. "
+                    f"READY alerts are paused until tomorrow; the bot keeps watching."):
+            state["stop_day"] = today
+
     if unresolved and not state.get("unresolved_reported"):
         if notify.send("ℹ️ These markets are not on the free Deriv feed, so they are not watched: "
                        + ", ".join(unresolved)):
@@ -344,7 +429,7 @@ async def run(test=False):
             if any(s.startswith(key + "|") for s in sent) and f"{key}|invalidated" not in sent \
                     and cfg["alerts"].get("invalidated") and r["poi"]["dead"]:
                 full, short = message(r, "invalidated")
-                if notify.send(full, short):
+                if out.send(full, short):
                     sent.add(f"{key}|invalidated"); sent_list.append(f"{key}|invalidated")
             continue
         kind = alert_for(r)
@@ -352,6 +437,8 @@ async def run(test=False):
         tag = f"{key}|{kind}|{visit}"
         if not kind or tag in sent or not cfg["alerts"].get(kind):
             continue
+        if stopped and kind in ("cisd", "ready", "entry_hit"):
+            continue  # daily loss limit hit: no new trades today
         vcfg = cfg.get("vision") or {}
         if vcfg.get("enabled") and kind in (vcfg.get("check_on") or ["cisd", "ready"]):
             try:
@@ -375,8 +462,24 @@ async def run(test=False):
             except Exception as e:
                 print("chart error:", e)
         full, short = message(r, kind)
-        if notify.send(full, short, photo):  # only remember alerts that really reached you
+        if out.send(full, short, photo):  # only remember alerts that really reached you
             sent.add(tag); sent_list.append(tag)
+            journal.log_alert(state, r["name"], r["direction"], kind)
+            if kind in ("ready", "entry_hit"):
+                journal.add_trade(state, r)
+
+    # weekly journal summary (Sunday evening), or any time you send "journal"
+    week = journal.week_id(tz)
+    local = pd.Timestamp.now(tz=tz)
+    if jcfg.get("enabled", True) and (
+            any(c in ("journal", "/journal", "week", "/week") for c in cmds)
+            or (local.weekday() == 6 and local.hour >= 18 and state.get("weekly_sent") != week)):
+        if notify.telegram(journal.weekly_summary(state, tz)) and local.weekday() == 6:
+            state["weekly_sent"] = week
+    try:
+        journal.write_csv(state, os.path.join(ROOT, "journal.csv"))
+    except OSError as e:
+        print("journal file error:", e)
 
     if want_status:
         text = summary(results, unresolved)
