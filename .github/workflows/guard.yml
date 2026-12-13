@@ -47,6 +47,8 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
           WHATSAPP_APIKEY: ${{ secrets.WHATSAPP_APIKEY }}
+          OANDA_API_TOKEN: ${{ secrets.OANDA_API_TOKEN }}       # optional: same prices as your OANDA chart
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # optional: Claude checks the charts
           TEST_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.test }}
           GH_TOKEN: ${{ github.token }}
         run: |

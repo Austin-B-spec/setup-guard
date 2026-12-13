@@ -7,18 +7,31 @@ and flipping the answers back.
 import pandas as pd
 
 from .structure import (atr, bearish_fvgs, bos_events, last_bullish_candle,
-                        mirror, pivots, trend_bias)
+                        mirror, pivots, trend_bias, trend_from_streak)
 
 
-def read_trend(d1: pd.DataFrame, h4: pd.DataFrame, n: int = 2) -> dict:
-    """Step 1 + 2 on the Daily (falls back to 4H when the Daily has too few breaks)."""
+def read_trend(d1: pd.DataFrame, h4: pd.DataFrame, n: int = 2, min_streak: int = 3) -> dict:
+    """Step 1 + 2 on the Daily (falls back to 4H when the Daily has too few breaks).
+
+    Varis (Market Structure and Trend / Directional Bias videos):
+    - STRUCTURE = the latest direction of breaks (short-term bias). One break
+      against it is a likely trap; it flips after two in a row the other way.
+    - TREND = structure in one direction over time: 3-4 breaks in a row
+      (long-term bias).
+    - Structure and trend agree  -> high probability setup.
+      They disagree              -> low probability (still tradable, flagged)."""
     for tf, df in (("D1", d1), ("H4", h4)):
         ev = bos_events(df, n)
         if len(ev) < 2:
             continue
         bias, against, choppy = trend_bias(ev)
+        trend_dir, streak = trend_from_streak(ev, min_streak)
         last_in_trend = next((e for e in reversed(ev) if e.dir == bias), None)
         return {
+            "structure": bias,                # short-term bias (latest structure)
+            "trend": trend_dir,               # long-term bias (3+ breaks one way)
+            "streak": streak,
+            "aligned": trend_dir == bias,     # True = high probability
             "tf": tf,
             "bias": bias,                     # "up" / "down"
             "direction": "buy" if bias == "up" else "sell",
@@ -28,6 +41,7 @@ def read_trend(d1: pd.DataFrame, h4: pd.DataFrame, n: int = 2) -> dict:
             "bos_time": str(df["time"].iloc[last_in_trend.i]) if last_in_trend else None,
         }
     return {"tf": None, "bias": None, "direction": None, "choppy": True,
+            "structure": None, "trend": None, "streak": 0, "aligned": False,
             "choch_against": 0, "bos_level": None, "bos_time": None}
 
 
@@ -74,16 +88,16 @@ def _sell_poi(d1, h4, h1, n=2):
     prev = max(ob - 1, 0)
     checks["swept_prev_wick"] = bool(max(H[ob], H[leg_hi]) > H[prev])
     checks["left_fvg"] = bool(bearish_fvgs(h4, ob, e.i + 1))
-    # HTF key level in line with the trend: zone sits in the premium (upper half)
-    # of the daily range made since the last daily swing high at/above the zone
-    d_hi, _ = pivots(d1, 2)
-    cand = [k for k in d_hi if d1["high"].iloc[k] >= bottom]
-    if cand:
-        k = cand[-1]
-        rng_hi, rng_lo = float(d1["high"].iloc[k]), float(d1["low"].iloc[k:].min())
-    else:
-        rng_hi, rng_lo = float(d1["high"].tail(30).max()), float(d1["low"].tail(30).min())
-    checks["htf_premium"] = bool((top + bottom) / 2 > (rng_hi + rng_lo) / 2)
+    # True trading range (Varis): from the high that caused the most recent
+    # break of structure to the low made after that break, before the pullback.
+    # Everything outside it is noise. Sells only come from its PREMIUM half
+    # (above 50%), buys from its DISCOUNT half. The range high is the
+    # invalidation point, the range low the final target.
+    rng_hi = float(H[leg_hi])
+    rng_lo = float(L[leg_hi:].min())
+    eq = (rng_hi + rng_lo) / 2
+    mid = (top + bottom) / 2
+    checks["in_premium"] = bool(mid > eq)
     # liquidity in front: a swing high (or equal highs) below the zone, formed after it
     sh, _ = pivots(h4, 1)
     checks["liquidity_in_front"] = bool([k for k in sh if k > leg_hi + 1 and H[k] < bottom])
@@ -97,6 +111,9 @@ def _sell_poi(d1, h4, h1, n=2):
     return {
         "top": top, "bottom": bottom, "ob_time": str(ob_time),
         "bos_level": e.level, "draw": draw, "checks": checks,
+        "range_high": rng_hi, "range_low": rng_lo, "range_eq": eq,
+        # zone in the top quarter of the range = the "best possible price"
+        "extreme": bool(mid >= rng_lo + 0.75 * (rng_hi - rng_lo)),
         "valid": all(checks.values()), "dead": dead,
         "tapped_before": tapped_before, "atr_h4": a,
     }
@@ -110,6 +127,8 @@ def find_poi(direction, d1, h4, h1=None, n=2):
         return None
     p["top"], p["bottom"] = -p["bottom"], -p["top"]
     p["bos_level"], p["draw"] = -p["bos_level"], -p["draw"]
+    p["range_high"], p["range_low"] = -p["range_low"], -p["range_high"]
+    p["range_eq"] = -p["range_eq"]
     return p
 
 

@@ -4,7 +4,8 @@ import pytest
 from guard.confirm import confirm
 from guard.plan import build_plan
 from guard.poi import find_poi, read_trend
-from guard.structure import bos_events, mirror
+from guard.structure import Bos, bos_events, mirror, trend_from_streak
+from guard.oanda import instrument
 
 FIX = "tests/fixtures/gold_{}.csv"
 
@@ -110,3 +111,44 @@ def test_mirror_roundtrip():
     df = bars(SELL_PATH)
     back = mirror(mirror(df))
     assert (back[["open", "high", "low", "close"]].values == df[["open", "high", "low", "close"]].values).all()
+
+
+def _ev(dirs):
+    return [Bos(i, d, 0.0, i) for i, d in enumerate(dirs)]
+
+
+def test_trend_needs_three_breaks_the_same_way():
+    # 4 breaks down = downtrend; then 1 CHoCH + 1 BOS up = bullish STRUCTURE, trend still down
+    trend, k = trend_from_streak(_ev(["down"] * 4 + ["up", "up"]))
+    assert trend == "down" and k == 4
+    # after 3 breaks up the trend itself turns up
+    assert trend_from_streak(_ev(["down"] * 4 + ["up"] * 3))[0] == "up"
+    assert trend_from_streak(_ev(["up", "down"]))[0] is None
+
+
+def test_gold_trend_vs_structure_fields():
+    t = read_trend(load("D1"), load("H4"))
+    assert t["structure"] == "down"
+    assert t["aligned"] == (t["trend"] == "down")
+
+
+def test_true_trading_range_and_premium():
+    p = find_poi("sell", load("D1"), load("H4"))
+    assert p["range_high"] >= p["top"] - 1e-6          # range high = high that caused the break
+    assert p["range_low"] == pytest.approx(p["draw"])  # range low = draw on liquidity
+    assert p["checks"]["in_premium"]                   # sell zone sits above the 50% line
+    assert (p["top"] + p["bottom"]) / 2 > p["range_eq"]
+
+
+def test_buy_range_is_mirrored():
+    d1, h4 = mirror(load("D1")), mirror(load("H4"))
+    p = find_poi("buy", d1, h4)
+    assert p["range_low"] < p["range_high"]
+    assert (p["top"] + p["bottom"]) / 2 < p["range_eq"]   # buy zone in discount
+
+
+def test_oanda_names():
+    assert instrument("XAGUSD") == "XAG_USD"
+    assert instrument("US Tech 100") == "NAS100_USD"
+    assert instrument("Volatility 75 Index") is None
+    assert instrument("BTCUSD") is None
