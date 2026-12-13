@@ -188,6 +188,7 @@ def test_config_default_is_free_deriv(monkeypatch):
     assert cfg["mt5"]["broker"] == "IC Markets"            # ready if he switches to mt5
     assert broker_symbol("XAGUSD", cfg["mt5"]) == "XAGUSD"
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     from guard.vision import review
     assert review("X", "sell", {}, {}, None, {}, "/tmp") is None   # no key = no chart check, no cost
 
@@ -244,3 +245,88 @@ def test_take_profit_is_last_level_before_the_draw():
     pl = build_plan("sell", r, ZONE, h4, {}, {"balance": 100, "risk_pct": 2})
     assert pl["tp"] == 84.0 and pl["t2"] == 80.0
     assert pl["rr_tp"] < pl["rr2"]
+
+
+def test_free_gemini_is_the_default_chart_checker(monkeypatch):
+    import yaml
+    from guard.vision import pick_provider
+    cfg = yaml.safe_load(open("config.yml"))
+    assert cfg["vision"]["provider"] == "gemini"
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    assert pick_provider("gemini") is None                      # no keys = no check
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    assert pick_provider("gemini") == "claude"                  # only the paid key set
+    monkeypatch.setenv("GEMINI_API_KEY", "y")
+    assert pick_provider("gemini") == "gemini"                  # free key wins
+    assert pick_provider("claude") == "claude"                  # unless you pick Claude
+
+
+def _gold_frames():
+    return {"D1": load("D1"), "H4": load("H4"), "H1": load("H4"), "M15": load("H4")}
+
+
+def test_gemini_looks_at_four_chart_pictures(monkeypatch, tmp_path):
+    """The bot sends Gemini the Daily, 4H, 1H and 15m pictures and reads its verdict."""
+    import io, json, urllib.request
+    from guard import vision
+    monkeypatch.setenv("GEMINI_API_KEY", "free-key")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    seen = []
+
+    class Resp(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+
+    def fake_urlopen(req, timeout=0):
+        seen.append(req)
+        if "gemini-3.8-flash" in req.full_url:       # first model busy -> next free model
+            raise urllib.error.HTTPError(req.full_url, 429, "busy", {}, None)
+        answer = ('```json\n{"verdict": "wait", "matches_rules": true, "levels_look_right": true, '
+                  '"problems": ["no 15m sweep yet"], "summary": "Zone is fine. Wait for the sweep."}\n```')
+        return Resp(json.dumps({"candidates": [{"content": {"parts": [{"text": answer}]}}]}).encode())
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    h4 = load("H4")
+    hi, lo = float(h4["high"].tail(50).max()), float(h4["low"].tail(50).min())
+    poi = {"top": hi, "bottom": hi - (hi - lo) * 0.1, "range_high": hi, "range_low": lo,
+           "range_eq": (hi + lo) / 2, "draw": lo}
+    v = vision.review("XAUUSD", "sell", _gold_frames(), poi, None, {"trend": "down"}, str(tmp_path))
+    assert v["verdict"] == "wait" and v["by"] == "Gemini"
+    assert v["problems"] == ["no 15m sweep yet"]
+    body = json.loads(seen[-1].data)
+    pics = [p for p in body["contents"][0]["parts"] if "inlineData" in p]
+    assert len(pics) == 4                                        # Daily, 4H, 1H, 15m
+    assert seen[-1].get_header("X-goog-api-key") == "free-key"
+    assert "gemini-3.5-flash-lite" in seen[-1].full_url
+    assert "1:3" in body["systemInstruction"]["parts"][0]["text"]
+
+
+def test_bad_gemini_answer_means_no_check(monkeypatch, tmp_path):
+    import io, json, urllib.request
+    from guard import vision
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+
+    class Resp(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=0: Resp(json.dumps(
+        {"candidates": [{"content": {"parts": [{"text": "I think it looks nice"}]}}]}).encode()))
+    h4 = load("H4")
+    hi, lo = float(h4["high"].tail(50).max()), float(h4["low"].tail(50).min())
+    poi = {"top": hi, "bottom": hi - 1, "range_high": hi, "range_low": lo, "range_eq": (hi + lo) / 2}
+    assert vision.review("XAUUSD", "sell", _gold_frames(), poi, None, {}, str(tmp_path)) is None
+
+
+def test_self_test_says_plainly_when_no_key(monkeypatch, tmp_path):
+    from guard import vision
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    h4 = load("H4")
+    hi, lo = float(h4["high"].tail(50).max()), float(h4["low"].tail(50).min())
+    r = {"name": "XAUUSD", "direction": "sell", "frames": _gold_frames(), "conf": {}, "valid": True,
+         "poi": {"top": hi, "bottom": hi - 1, "range_high": hi, "range_low": lo, "range_eq": (hi + lo) / 2},
+         "trend": {}}
+    line = vision.self_test([r], str(tmp_path), "gemini")
+    assert "did NOT work" in line and "GEMINI_API_KEY" in line

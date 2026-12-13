@@ -63,14 +63,22 @@ Forex, metals and indices then come from OANDA with OANDA's candle times.
 Deriv synthetics (Volatility 75, Step Index) and crypto still come from Deriv.
 Every alert says which feed its prices came from.
 
-## Chart check (Claude looks at the charts)
+## Chart check (the bot looks at the charts) - FREE with Gemini
 
-Before a CISD or READY alert, the guard draws the Daily, 4H, 1H and 15m charts
-(zone, trading range, entry, stop, targets) and Claude checks them against
-Varis's rules, like a second trader. The alert then shows TAKE / WAIT / SKIP
-and the problems it saw. Add the secret `ANTHROPIC_API_KEY` to turn it on
-(`vision` in `config.yml`). It costs a few cents per check on the Claude API;
-it only runs for CISD and READY alerts.
+When price reaches a zone, and again at CISD and READY, the guard draws the
+Daily, 4H, 1H and 15m charts (zone, trading range, entry, stop, targets) and an
+AI looks at the pictures against Varis's rules, like a second trader. The
+alert then shows TAKE / WAIT / SKIP and the problems it saw.
+
+- **Free (default): Google Gemini.** Get a free key in Google AI Studio (no
+  card), then add it as the secret `GEMINI_API_KEY` (Settings → Secrets and
+  variables → Actions → New repository secret). Google may use free-tier
+  requests to improve its products; they are only chart pictures.
+- **Paid, optional: Claude.** Add `ANTHROPIC_API_KEY` instead, or set
+  `vision.provider: claude` when both keys are set.
+
+No key = no check; alerts still go out as normal. Settings are under `vision`
+in `config.yml`.
 
 ## Messages you get
 
