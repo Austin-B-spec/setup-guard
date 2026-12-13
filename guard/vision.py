@@ -1,4 +1,4 @@
-"""Chart check: Claude LOOKS at the charts before a big alert goes out.
+"""Chart check: an AI LOOKS at the charts before a big alert goes out.
 
 The guard finds setups with exact rules on candle numbers. Some of what Varis
 does is judged by eye (which leg is the "real" one, whether a zone is clean),
@@ -7,12 +7,19 @@ top-down analysis - Daily, 4H, 1H, 15m - with the zone, the true trading
 range and the trade levels on them, and ask Claude to check them against
 Varis's rules like a second trader looking over your shoulder.
 
-Only runs when the ANTHROPIC_API_KEY secret is set and `vision.enabled` is
-true in config.yml. Never blocks other markets: any error -> no check.
+Who looks:
+- Google Gemini (FREE, default): set the GEMINI_API_KEY secret - a free key
+  from Google AI Studio, no card needed.
+- Claude (paid, optional): set ANTHROPIC_API_KEY instead, or set
+  vision.provider: claude in config.yml when both keys are set.
+No key = no check, and alerts go out as normal. Any error -> no check;
+it never stops the scan.
 """
 import base64
 import json
 import os
+import re
+import urllib.request
 
 import matplotlib
 
@@ -20,6 +27,8 @@ matplotlib.use("Agg")
 import mplfinance as mpf  # noqa: E402
 
 MODEL = "claude-opus-5-5"
+GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]  # all free tier
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 FRAMES = (("D1", "Daily", 90), ("H4", "4-hour", 120), ("H1", "1-hour", 120), ("M15", "15-minute", 120))
 
 RULES = """You are checking a trade idea against Varis The Trader's top-down analysis.
@@ -42,8 +51,10 @@ His rules, in order:
 6. 15-minute: price sweeps the liquidity inside/around the POI, fails to swing past the
    sweep, then a candle body closes beyond the point that caused the failure to swing
    (change in state of delivery). Enter from the block that caused it.
-7. Stop loss beyond the sweep / invalidation point. Take profit at internal range
-   liquidity first, final target at the range low (high for buys). Under 1:2 reward -> skip.
+7. Stop loss beyond the sweep / invalidation point. The target is always the draw on
+   liquidity (range low for sells, range high for buys); take profit at the last range
+   level just before it. Reward isn't fixed (1:4, 1:6, even 1:15). The trader's own
+   minimum is 1:3: under 1:3 reward -> skip.
 Equal highs/lows are liquidity, not support/resistance."""
 
 SCHEMA = {
@@ -97,45 +108,122 @@ def draw_frames(name, direction, frames, poi, plan, folder):
     return paths
 
 
-def review(name, direction, frames, poi, plan, trend, folder):
-    """Ask Claude to look at the charts. Returns a dict (see SCHEMA) or None."""
-    if not os.getenv("ANTHROPIC_API_KEY"):
+def _content(name, direction, frames, poi, plan, trend, folder):
+    """The 4 chart pictures plus what the bot computed, as (label, png_bytes) and text."""
+    paths = draw_frames(name, direction, frames, poi, plan, folder)
+    images = []
+    for label, p in paths:
+        with open(p, "rb") as f:
+            images.append((label, f.read()))
+    facts = {
+        "market": name, "direction": direction,
+        "trend_long_term": trend.get("trend"), "structure_short_term": trend.get("structure"),
+        "poi_zone": [poi.get("bottom"), poi.get("top")],
+        "true_trading_range": [poi.get("range_low"), poi.get("range_high")],
+        "draw_on_liquidity": poi.get("draw"),
+        "plan": {k: plan.get(k) for k in ("entry", "stop", "tp", "t2", "rr_tp", "rr2")} if plan else None,
+    }
+    ask = ("Orange box = the zone the bot found. Grey dashed = true trading range high/low, "
+           "purple = its 50% line. On the 15-minute chart: blue = entry, red = stop, green = targets.\n"
+           f"What the bot computed: {json.dumps(facts)}\n"
+           "Look at the charts yourself. Does this idea really follow Varis's rules, and do the "
+           "drawn levels sit where a trader would put them? Say 'take' only if every rule holds. "
+           "Keep the summary to two short plain sentences.")
+    return images, ask
+
+
+def _clean(v):
+    """Keep only a well-formed answer."""
+    if not isinstance(v, dict) or v.get("verdict") not in ("take", "wait", "skip"):
+        return None
+    return {"verdict": v["verdict"], "matches_rules": bool(v.get("matches_rules")),
+            "levels_look_right": bool(v.get("levels_look_right")),
+            "problems": [str(x) for x in (v.get("problems") or [])][:5],
+            "summary": str(v.get("summary") or "").strip()}
+
+
+def _parse_json(text):
+    text = (text or "").strip()
+    m = re.search(r"\{.*\}", text, re.S)
+    return json.loads(m.group(0)) if m else None
+
+
+def _ask_gemini(images, ask, models=None, timeout=60):
+    """Google Gemini, free tier. Plain HTTPS, no extra package."""
+    key = os.getenv("GEMINI_API_KEY")
+    parts = []
+    for label, png in images:
+        parts += [{"text": f"{label} chart:"},
+                  {"inlineData": {"mimeType": "image/png", "data": base64.b64encode(png).decode()}}]
+    parts.append({"text": ask + "\n\nAnswer with ONLY a JSON object, no other text, with these keys: "
+                  "verdict ('take', 'wait' or 'skip'), matches_rules (true/false), "
+                  "levels_look_right (true/false), problems (list of short strings), summary (string)."})
+    body = json.dumps({"systemInstruction": {"parts": [{"text": RULES}]},
+                       "contents": [{"role": "user", "parts": parts}]}).encode()
+    for model in (models or GEMINI_MODELS):
+        req = urllib.request.Request(GEMINI_URL.format(model=model), data=body, method="POST",
+                                     headers={"x-goog-api-key": key, "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                out = json.loads(resp.read())
+        except urllib.error.HTTPError as e:
+            # model gone or busy / free limit hit -> try the next free model
+            print(f"chart check: {model} answered {e.code}")
+            continue
+        cand = (out.get("candidates") or [{}])[0]
+        text = "".join(p.get("text", "") for p in (cand.get("content") or {}).get("parts", []))
+        v = _clean(_parse_json(text))
+        if v:
+            return v
+    return None
+
+
+def _ask_claude(images, ask):
+    import anthropic
+    content = []
+    for label, png in images:
+        content += [{"type": "text", "text": f"{label} chart:"},
+                    {"type": "image", "source": {"type": "base64", "media_type": "image/png",
+                                                 "data": base64.standard_b64encode(png).decode("utf-8")}}]
+    content.append({"type": "text", "text": ask})
+    client = anthropic.Anthropic()
+    resp = client.beta.messages.create(
+        model=MODEL, max_tokens=4000,
+        betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+        output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}},
+        system=RULES,
+        messages=[{"role": "user", "content": content}],
+    )
+    if resp.stop_reason != "end_turn":
+        return None
+    text = next(b.text for b in resp.content if b.type == "text")
+    return _clean(json.loads(text))
+
+
+def pick_provider(preferred=None):
+    """gemini (free) when its key is set, else claude when its key is set, else None."""
+    have = {"gemini": bool(os.getenv("GEMINI_API_KEY")), "claude": bool(os.getenv("ANTHROPIC_API_KEY"))}
+    if preferred in have and have[preferred]:
+        return preferred
+    return next((p for p in ("gemini", "claude") if have[p]), None)
+
+
+def review(name, direction, frames, poi, plan, trend, folder, provider=None, gemini_model=None):
+    """Ask an AI to look at the charts. Returns a dict (see SCHEMA) with
+    'by' = who looked, or None when no key is set or anything fails."""
+    who = pick_provider(provider)
+    if not who:
         return None
     try:
-        import anthropic
-        paths = draw_frames(name, direction, frames, poi, plan, folder)
-        content = []
-        for label, p in paths:
-            with open(p, "rb") as f:
-                data = base64.standard_b64encode(f.read()).decode("utf-8")
-            content += [{"type": "text", "text": f"{label} chart:"},
-                        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": data}}]
-        facts = {
-            "market": name, "direction": direction,
-            "trend_long_term": trend.get("trend"), "structure_short_term": trend.get("structure"),
-            "poi_zone": [poi["bottom"], poi["top"]],
-            "true_trading_range": [poi.get("range_low"), poi.get("range_high")],
-            "plan": {k: plan.get(k) for k in ("entry", "stop", "t1", "t2", "rr1", "rr2")} if plan else None,
-        }
-        content.append({"type": "text", "text": (
-            "Orange box = the zone the bot found. Grey dashed = true trading range high/low, "
-            "purple = its 50% line. On the 15-minute chart: blue = entry, red = stop, green = targets.\n"
-            f"What the bot computed: {json.dumps(facts)}\n"
-            "Look at the charts yourself. Does this idea really follow Varis's rules, and do the "
-            "drawn levels sit where a trader would put them? Say 'take' only if every rule holds. "
-            "Keep the summary to two short plain sentences.")})
-        client = anthropic.Anthropic()
-        resp = client.beta.messages.create(
-            model=MODEL, max_tokens=4000,
-            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
-            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}},
-            system=RULES,
-            messages=[{"role": "user", "content": content}],
-        )
-        if resp.stop_reason != "end_turn":
-            return None
-        text = next(b.text for b in resp.content if b.type == "text")
-        return json.loads(text)
+        images, ask = _content(name, direction, frames, poi, plan, trend, folder)
+        if who == "gemini":
+            models = [gemini_model] + [m for m in GEMINI_MODELS if m != gemini_model] if gemini_model else None
+            v = _ask_gemini(images, ask, models)
+        else:
+            v = _ask_claude(images, ask)
+        if v:
+            v["by"] = "Gemini" if who == "gemini" else "Claude"
+        return v
     except Exception as e:  # the check must never stop the scan
         print("chart check error:", e)
         return None

@@ -55,14 +55,18 @@ mt5:
 # high probability setups; false = alert both, low ones are marked.
 only_high_probability: false
 
-# Chart check: before CISD and READY alerts, Claude looks at the Daily, 4H,
-# 1H and 15m charts and checks them against Varis's rules.
-# Needs the ANTHROPIC_API_KEY secret (paid); without it this step is skipped
-# and alerts go out as normal. hold_if_skip: true = don't send an alert
-# the chart check says to skip.
+# Chart check: an AI LOOKS at the Daily, 4H, 1H and 15m chart pictures and
+# says TAKE / WAIT / SKIP on the alert, using Varis's rules.
+#   provider: gemini = Google Gemini, FREE (needs the GEMINI_API_KEY secret,
+#             a free key from Google AI Studio, no card)
+#   provider: claude = Claude, paid, optional (needs ANTHROPIC_API_KEY)
+# No key = no check, alerts still go out. hold_if_skip: true = don't send an
+# alert the chart check says to skip.
 vision:
   enabled: true
-  check_on: [cisd, ready]
+  provider: gemini
+  gemini_model: gemini-3.8-flash
+  check_on: [in_zone, cisd, ready]
   hold_if_skip: false
 
 # Which messages you want. true = send, false = stay quiet.
