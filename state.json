@@ -34,7 +34,8 @@
   "XAGUSD|sell|48.70750|45.03250|approaching|",
   "Step Index 200|sell|11422.00000|11383.60000|approaching|",
   "Step Index 200|sell|11422.00000|11383.60000|in_zone|2026-12-12 09:00:00+00:00",
-  "Step Index 200|sell|11422.00000|11383.60000|invalidated"
+  "Step Index 200|sell|11422.00000|11383.60000|invalidated",
+  "Volatility 50 Index|buy|73.73070|72.86710|new_zone|"
  ],
  "tg_offset": 0,
  "unresolved_reported": true
