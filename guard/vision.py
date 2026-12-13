@@ -28,6 +28,7 @@ import mplfinance as mpf  # noqa: E402
 
 MODEL = "claude-opus-5-5"
 GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]  # all free tier
+LAST_ERROR = None  # why the last check gave no answer (never holds the key)
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 FRAMES = (("D1", "Daily", 90), ("H4", "4-hour", 120), ("H1", "1-hour", 120), ("M15", "15-minute", 120))
 
@@ -168,7 +169,9 @@ def _ask_gemini(images, ask, models=None, timeout=60):
                 out = json.loads(resp.read())
         except urllib.error.HTTPError as e:
             # model gone or busy / free limit hit -> try the next free model
-            print(f"chart check: {model} answered {e.code}")
+            global LAST_ERROR
+            LAST_ERROR = f"{model} answered {e.code}"
+            print(f"chart check: {LAST_ERROR}")
             continue
         cand = (out.get("candidates") or [{}])[0]
         text = "".join(p.get("text", "") for p in (cand.get("content") or {}).get("parts", []))
@@ -211,8 +214,11 @@ def pick_provider(preferred=None):
 def review(name, direction, frames, poi, plan, trend, folder, provider=None, gemini_model=None):
     """Ask an AI to look at the charts. Returns a dict (see SCHEMA) with
     'by' = who looked, or None when no key is set or anything fails."""
+    global LAST_ERROR
+    LAST_ERROR = None
     who = pick_provider(provider)
     if not who:
+        LAST_ERROR = "no GEMINI_API_KEY (or ANTHROPIC_API_KEY) secret found"
         return None
     try:
         images, ask = _content(name, direction, frames, poi, plan, trend, folder)
@@ -225,5 +231,20 @@ def review(name, direction, frames, poi, plan, trend, folder, provider=None, gem
             v["by"] = "Gemini" if who == "gemini" else "Claude"
         return v
     except Exception as e:  # the check must never stop the scan
-        print("chart check error:", e)
+        LAST_ERROR = f"{type(e).__name__}: {str(e)[:100]}"
+        print("chart check error:", LAST_ERROR)
         return None
+
+
+def self_test(results, folder, provider=None, gemini_model=None):
+    """For the test report: look at one market's charts and say if the check works."""
+    pool = [r for r in results if "conf" in r and r.get("poi")]
+    if not pool:
+        return "👁 Chart check: no open market with a zone to look at right now"
+    r = next((x for x in pool if x.get("valid")), pool[0])
+    v = review(r["name"], r["direction"], r["frames"], r["poi"], r.get("plan"), r["trend"],
+               folder, provider=provider, gemini_model=gemini_model)
+    if v:
+        return (f"👁 Chart check works: {v['by']} looked at the {r['name']} charts - "
+                f"{v['verdict'].upper()}: {v['summary']}")
+    return f"👁 Chart check did NOT work: {LAST_ERROR or 'no answer'}"

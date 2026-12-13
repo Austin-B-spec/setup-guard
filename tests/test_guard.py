@@ -317,3 +317,16 @@ def test_bad_gemini_answer_means_no_check(monkeypatch, tmp_path):
     hi, lo = float(h4["high"].tail(50).max()), float(h4["low"].tail(50).min())
     poi = {"top": hi, "bottom": hi - 1, "range_high": hi, "range_low": lo, "range_eq": (hi + lo) / 2}
     assert vision.review("XAUUSD", "sell", _gold_frames(), poi, None, {}, str(tmp_path)) is None
+
+
+def test_self_test_says_plainly_when_no_key(monkeypatch, tmp_path):
+    from guard import vision
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    h4 = load("H4")
+    hi, lo = float(h4["high"].tail(50).max()), float(h4["low"].tail(50).min())
+    r = {"name": "XAUUSD", "direction": "sell", "frames": _gold_frames(), "conf": {}, "valid": True,
+         "poi": {"top": hi, "bottom": hi - 1, "range_high": hi, "range_low": lo, "range_eq": (hi + lo) / 2},
+         "trend": {}}
+    line = vision.self_test([r], str(tmp_path), "gemini")
+    assert "did NOT work" in line and "GEMINI_API_KEY" in line

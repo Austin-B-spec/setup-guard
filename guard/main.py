@@ -362,6 +362,12 @@ async def run(test=False):
 
     if want_status:
         text = summary(results, unresolved)
+        vcfg = cfg.get("vision") or {}
+        if test and vcfg.get("enabled"):
+            from .vision import self_test
+            line = self_test(results, tempfile.gettempdir(), vcfg.get("provider"), vcfg.get("gemini_model"))
+            print(line)
+            text += "\n\n" + line
         notify.telegram(text)
         print(text)
 
