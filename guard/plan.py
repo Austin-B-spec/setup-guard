@@ -25,9 +25,10 @@ def build_plan(direction, conf, poi, h4, spec, account, min_rr=4):
     plan = {"entry": entry, "stop": sl, "stop_tight": sl_tight, "t1": t1, "t2": t2,
             "rr1": rr(t1), "rr2": rr(t2),
             "invalidation": conf["failed_swing"]}
-    best = max([r for r in (plan["rr1"], plan["rr2"]) if r is not None], default=0)
+    # Varis's target is the draw on liquidity (T2), so the reward isn't fixed:
+    # 1:6, 1:7, sometimes 1:15. The only fixed number is the floor: under 1:4, skip.
     plan["min_rr"] = min_rr
-    plan["weak"] = best < min_rr        # Varis never takes less than 1:4
+    plan["weak"] = (plan["rr2"] or 0) < min_rr
 
     # lot size for the account
     vpp = spec.get("value_per_point")  # money per 1.0 price move per 1.0 lot
@@ -46,3 +47,16 @@ def build_plan(direction, conf, poi, h4, spec, account, min_rr=4):
             plan["lot"] = round(lot, 3)
             plan["risk_money"] = round(lot * risk * vpp, 2)
     return plan
+
+
+def estimate_rr(direction, poi):
+    """Before the 15m entry exists: about how much reward for the risk if you
+    sold (bought) in the middle of the zone, stop beyond the zone, target the
+    draw on liquidity. Shown on early alerts so you know if it's worth waiting."""
+    top, bottom, draw = poi.get("top"), poi.get("bottom"), poi.get("draw")
+    if None in (top, bottom, draw):
+        return None
+    mid = (top + bottom) / 2
+    risk = (top - mid) if direction == "sell" else (mid - bottom)
+    reward = (mid - draw) if direction == "sell" else (draw - mid)
+    return round(reward / risk, 1) if risk > 0 and reward > 0 else None

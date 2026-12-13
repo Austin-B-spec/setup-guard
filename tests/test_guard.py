@@ -219,7 +219,17 @@ def test_under_four_to_one_is_skipped():
     h4 = bars([(90, 91, 89, 90), (90, 92, 88, 89), (89, 90, 85, 86), (86, 88, 84, 87), (87, 89, 86, 88)])
     spec, acct = {"value_per_point": 100, "min_lot": 0.01}, {"balance": 100, "risk_pct": 2}
     pl = build_plan("sell", r, ZONE, h4, spec, acct)              # default minimum is 4x
-    best = max(x for x in (pl["rr1"], pl["rr2"]) if x)
-    assert pl["min_rr"] == 4 and pl["weak"] == (best < 4)
+    assert pl["t2"] == ZONE["draw"]                                # target = draw on liquidity
+    assert pl["min_rr"] == 4 and pl["weak"] == (pl["rr2"] < 4)
     assert build_plan("sell", r, ZONE, h4, spec, acct, min_rr=1)["weak"] is False
     assert build_plan("sell", r, ZONE, h4, spec, acct, min_rr=100)["weak"] is True
+
+
+def test_reward_is_not_fixed_it_follows_the_draw():
+    from guard.plan import estimate_rr
+    zone = {"top": 110.0, "bottom": 100.0, "draw": 30.0}
+    assert estimate_rr("sell", zone) == 15.0        # far draw -> 1:15
+    zone["draw"] = 75.0
+    assert estimate_rr("sell", zone) == 6.0         # nearer draw -> 1:6
+    buy = {"top": 10.0, "bottom": 0.0, "draw": 40.0}
+    assert estimate_rr("buy", buy) == 7.0
