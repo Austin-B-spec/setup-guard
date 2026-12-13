@@ -63,7 +63,7 @@ jobs:
             # Save which alerts were sent (so you never get the same one twice) and,
             # once a day, a heartbeat so GitHub never switches the schedule off.
             date -u +%F > .heartbeat
-            git add state.json .heartbeat journal.csv
+            git add state.json .heartbeat journal.csv latest.json
             git diff --cached --quiet && return 0
             git commit -q -m "update state"
             for i in 1 2 3; do

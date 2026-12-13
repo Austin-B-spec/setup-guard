@@ -478,8 +478,10 @@ async def run(test=False):
             state["weekly_sent"] = week
     try:
         journal.write_csv(state, os.path.join(ROOT, "journal.csv"))
-    except OSError as e:
-        print("journal file error:", e)
+        from . import snapshot  # for the Telegram chat bot
+        snapshot.write(os.path.join(ROOT, "latest.json"), results, summary(results, unresolved))
+    except Exception as e:  # never let these files stop a scan
+        print("journal/snapshot file error:", e)
 
     if want_status:
         text = summary(results, unresolved)

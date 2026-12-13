@@ -420,3 +420,18 @@ def test_quiet_hours_hold_then_send(monkeypatch):
     assert night.send("READY alert") and sent == [] and len(state["held"]) == 1   # held, not sent
     main.Outbox(cfg, state, lagos("08:00")).flush()
     assert sent[-1] == "READY alert" and state["held"] == []
+
+
+def test_snapshot_for_the_chat_bot(tmp_path):
+    import json
+    from guard import snapshot
+    h4 = load("H4")
+    r = {"name": "XAUUSD", "direction": "sell", "status": "WAIT", "price": 3567.9,
+         "conf": {"step": 2}, "valid": True, "trend": {"trend": "down", "aligned": True},
+         "poi": {"top": 110.0, "bottom": 100.0, "draw": 80.0, "atr_h4": 5.0}, "frames": {"H4": h4}}
+    path = tmp_path / "latest.json"
+    snapshot.write(path, [r, {"name": "GBPUSD", "status": "market closed"}], "📊 summary")
+    d = json.loads(path.read_text())
+    gold = d["markets"]["XAUUSD"][0]
+    assert gold["poi_zone"] == [100.0, 110.0] and gold["planned"]["stop"] > 110
+    assert d["markets"]["GBPUSD"][0]["status"] == "market closed" and d["summary"] == "📊 summary"

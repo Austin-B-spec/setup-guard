@@ -1,0 +1,6 @@
+{
+  "name": "setup-guard-chat",
+  "private": true,
+  "type": "module",
+  "scripts": {"test": "node --test test/bot.test.mjs"}
+}

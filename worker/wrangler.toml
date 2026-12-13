@@ -1,0 +1,9 @@
+# Setup Guard chat bot: answers you on Telegram straight away, for free
+# (Cloudflare Workers free plan). Deployed by .github/workflows/chatbot.yml.
+name = "setup-guard-chat"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+REPO = "Austin-B-spec/setup-guard"
+GEMINI_MODELS = "gemini-3.8-flash,gemini-3.5-flash-lite,gemini-2.5-flash-lite"
