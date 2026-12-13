@@ -1,6 +1,7 @@
 """Prices from YOUR MetaTrader 5 account - whichever broker you're logged into.
 
-Goat Funded Trader today, Exness tomorrow: change the login, the bot follows.
+IC Markets today, Exness or Goat Funded Trader tomorrow: change the login and
+the broker name in config.yml, the bot follows.
 Candles then match your MT5 chart exactly (same broker prices, same candle
 times), because they ARE your broker's candles.
 
@@ -33,10 +34,22 @@ def _norm(s):
     return re.sub(r"[^a-z0-9]", "", s.lower())
 
 
+def broker_settings(mt5cfg: dict) -> dict:
+    """The symbol settings of the broker picked in config.yml (mt5 -> broker),
+    from the presets under mt5 -> brokers. Top-level symbol_suffix/symbol_map
+    still work and win."""
+    preset = dict(((mt5cfg.get("brokers") or {}).get(mt5cfg.get("broker")) or {}))
+    for k in ("symbol_suffix", "symbol_map"):
+        if k in mt5cfg:
+            preset[k] = mt5cfg[k]
+    return preset
+
+
 def broker_symbol(name: str, mt5cfg: dict):
     """Your name for a market -> the symbol on your broker's MT5.
     symbol_map wins; otherwise 6-letter pairs/metals get the suffix added.
     Returns None when we can't tell (add it to symbol_map)."""
+    mt5cfg = broker_settings(mt5cfg)
     smap = mt5cfg.get("symbol_map") or {}
     if name in smap:
         return smap[name] or None

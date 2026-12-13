@@ -168,3 +168,21 @@ def test_mt5_off_until_set_up(monkeypatch):
     monkeypatch.delenv("METAAPI_TOKEN", raising=False)
     assert make_feed({"enabled": True, "connect": "metaapi"}) is None
     assert make_feed({"enabled": False}) is None
+
+
+def test_broker_presets_switch_with_one_name():
+    cfg = {"broker": "IC Markets", "brokers": {
+        "IC Markets": {"symbol_suffix": "", "symbol_map": {"US Tech 100": "USTEC"}},
+        "Exness": {"symbol_suffix": "m", "symbol_map": {"US Tech 100": "USTECm"}}}}
+    assert broker_symbol("XAUUSD", cfg) == "XAUUSD"
+    assert broker_symbol("US Tech 100", cfg) == "USTEC"
+    cfg["broker"] = "Exness"
+    assert broker_symbol("XAUUSD", cfg) == "XAUUSDm"
+    assert broker_symbol("US Tech 100", cfg) == "USTECm"
+
+
+def test_config_default_is_ic_markets():
+    import yaml
+    cfg = yaml.safe_load(open("config.yml"))
+    assert cfg["data_source"] == "mt5" and cfg["mt5"]["broker"] == "IC Markets"
+    assert broker_symbol("XAGUSD", cfg["mt5"]) == "XAGUSD"
