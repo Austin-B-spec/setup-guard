@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { findMarkets, derivSymbol, journalStats, parseJournal, answer } from "../src/index.js";
+import worker, { findMarkets, derivSymbol, journalStats, parseJournal, answer, checkScreenshot, chartUrl } from "../src/index.js";
 
 const env = { REPO: "x/y", TELEGRAM_CHAT_ID: "42", TELEGRAM_BOT_TOKEN: "t", GEMINI_API_KEY: "k\n",
   WEBHOOK_SECRET: "s", GEMINI_MODELS: "m1,m2" };
@@ -75,4 +75,43 @@ test("only answers your own chat, and only from Telegram", async () => {
   assert.equal((await worker.fetch(req(42, "wrong"), env)).status, 403);  // not from Telegram
   await worker.fetch(req(42), env);
   assert.equal(sent.filter((u) => u.includes("sendMessage")).length, 1);  // you: answered
+});
+
+
+test("reads a chart screenshot and names the market", async () => {
+  const calls = [];
+  const f = async (url, opts = {}) => {
+    calls.push({ url, opts });
+    if (url.includes("getFile")) return new Response(JSON.stringify({ result: { file_path: "photos/a.jpg" } }));
+    if (url.includes("/file/bot")) return new Response(new Uint8Array([1, 2, 3]));
+    if (url.includes(":generateContent"))
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text:
+        "MARKET: gold\n4-hour chart. Price is in premium at the POI; wait for the 15m sweep." }] } }] }));
+    return new Response("ok");
+  };
+  const seen = await checkScreenshot(env, [{ file_id: "small" }, { file_id: "big" }], "", f);
+  assert.equal(seen.market, "XAUUSD");
+  assert.ok(seen.text.startsWith("4-hour chart") && !seen.text.includes("MARKET"));
+  assert.ok(calls[0].url.includes("file_id=big"));              // the sharpest copy
+  const parts = JSON.parse(calls.find((c) => c.url.includes("generateContent")).opts.body).contents[0].parts;
+  assert.equal(parts[1].inlineData.data, "AQID");                // the picture itself goes to Gemini
+  assert.equal(chartUrl(env, "Volatility 75 Index"), "https://raw.githubusercontent.com/x/y/charts/Volatility_75_Index.png");
+});
+
+test("a screenshot gets Gemini's read and the bot's own chart", async () => {
+  const sent = [];
+  globalThis.fetch = async (url, opts = {}) => {
+    sent.push({ url, opts });
+    if (url.includes("getFile")) return new Response(JSON.stringify({ result: { file_path: "p.jpg" } }));
+    if (url.includes("/file/bot")) return new Response(new Uint8Array([1]));
+    if (url.includes(":generateContent"))
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "MARKET: XAUUSD\nLooks good." }] } }] }));
+    return new Response("ok");
+  };
+  const req = new Request("https://bot", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": "s" },
+    body: JSON.stringify({ message: { chat: { id: 42 }, photo: [{ file_id: "a" }] } }) });
+  await worker.fetch(req, env);
+  const photo = sent.find((c) => c.url.includes("sendPhoto"));
+  assert.ok(photo && JSON.parse(photo.opts.body).photo.includes("/charts/XAUUSD.png"));
+  assert.ok(sent.some((c) => c.url.includes("sendMessage") && JSON.parse(c.opts.body).text === "Looks good."));
 });

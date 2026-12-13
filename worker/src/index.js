@@ -147,6 +147,73 @@ export async function askGemini(env, question, context, fetchImpl = fetch) {
   return null;
 }
 
+export function chartUrl(env, name) {
+  return `https://raw.githubusercontent.com/${env.REPO}/charts/${name.replace(/ /g, "_").replace(/\//g, "")}.png`;
+}
+
+// Send the bot's own marked-up 4H + 1H chart for a market, if the last scan drew one.
+export async function sendChart(env, name, fetchImpl = fetch) {
+  const url = chartUrl(env, name);
+  try {
+    const head = await fetchImpl(url, { method: "HEAD" });
+    if (!head.ok) return false;
+  } catch { return false; }
+  const r = await fetchImpl(`https://api.telegram.org/bot${(env.TELEGRAM_BOT_TOKEN || "").trim()}/sendPhoto`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, photo: url + "?t=" + Date.now(),
+      caption: `${name}: my chart from the last scan. 4H = POI zone. 1H = sweep, FTS, CISD, entry, SL, TP.` }),
+  });
+  return r.ok;
+}
+
+function toBase64(buf) {
+  const bytes = new Uint8Array(buf);
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+// You sent a chart screenshot: Gemini reads it against Varis's rules,
+// then the bot sends its own marked-up chart for that market.
+export async function checkScreenshot(env, photos, caption, fetchImpl = fetch) {
+  const token = (env.TELEGRAM_BOT_TOKEN || "").trim();
+  const best = photos[photos.length - 1];
+  let image;
+  try {
+    const f = await (await fetchImpl(`https://api.telegram.org/bot${token}/getFile?file_id=${best.file_id}`)).json();
+    const img = await fetchImpl(`https://api.telegram.org/file/bot${token}/${f.result.file_path}`);
+    image = toBase64(await img.arrayBuffer());
+  } catch {
+    return { text: "I couldn't open that picture, Bestie. Try sending it again?", market: null };
+  }
+  const ask = `Bestie sent this chart screenshot${caption ? ` with the note: "${caption}"` : ""}.
+First line exactly: MARKET: <symbol you can read on the chart, like XAUUSD, GBPJPY, Volatility 75 Index, or unknown>
+Then, in a few short lines: which timeframe it is if you can tell, and whether it matches Varis's setup (trend vs structure, premium/discount, POI, sweep, failure to swing, CISD, entry). Say what's missing or what to wait for. Only describe what you can see.`;
+  const models = (env.GEMINI_MODELS || "gemini-3.8-flash").split(",");
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: PERSONA + "\n\n" + RULES }] },
+    contents: [{ role: "user", parts: [{ text: ask }, { inlineData: { mimeType: "image/jpeg", data: image } }] }],
+  });
+  for (const model of models) {
+    try {
+      const r = await fetchImpl(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model.trim()}:generateContent`,
+        { method: "POST", body,
+          headers: { "Content-Type": "application/json", "x-goog-api-key": (env.GEMINI_API_KEY || "").trim() } });
+      if (!r.ok) continue;
+      const d = await r.json();
+      const text = (d.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").trim();
+      if (!text) continue;
+      const m = text.match(/^MARKET:\s*(.+)$/im);
+      let market = m ? m[1].trim() : null;
+      if (market && /unknown/i.test(market)) market = null;
+      if (market) market = findMarkets(market)[0] || market.toUpperCase();
+      return { text: text.replace(/^MARKET:.*\n?/im, "").trim(), market };
+    } catch {}
+  }
+  return { text: "My AI brain is busy right now, Bestie, so I couldn't read the picture. Try again in a minute.", market: null };
+}
+
 export async function sendTelegram(env, text, fetchImpl = fetch) {
   return fetchImpl(`https://api.telegram.org/bot${(env.TELEGRAM_BOT_TOKEN || "").trim()}/sendMessage`, {
     method: "POST", headers: { "Content-Type": "application/json" },
@@ -168,7 +235,8 @@ export async function answer(env, text, fetchImpl = fetch) {
   if (["journal", "/journal", "week", "/week"].includes(lower)) return journalText(stats);
   if (lower === "/start" || lower === "help" || lower === "/help") {
     return "Hey Bestie! Ask me anything, like \"how's gold looking?\", \"where's my stop on V75?\", " +
-      "\"what's a CISD?\" or \"how's my win rate?\". Send status for the last scan, journal for your results. " +
+      "\"what's a CISD?\" or \"how's my win rate?\". Send a chart screenshot and I'll check it against Varis's rules " +
+      "and send you my own marked-up chart. Send status for the last scan, journal for your results. " +
       "I never place trades for you.";
   }
 
@@ -196,9 +264,22 @@ export default {
     try { update = await request.json(); } catch { return new Response("ok"); }
     const msg = update.message || {};
     // only YOUR chat; everyone else is ignored
-    if (String(msg.chat?.id) !== String(env.TELEGRAM_CHAT_ID) || !msg.text) return new Response("ok");
+    if (String(msg.chat?.id) !== String(env.TELEGRAM_CHAT_ID)) return new Response("ok");
+    if (msg.photo && msg.photo.length) {
+      const seen = await checkScreenshot(env, msg.photo, msg.caption || "");
+      await sendTelegram(env, seen.text);
+      if (seen.market && !(await sendChart(env, seen.market))) {
+        await sendTelegram(env, `I don't have a drawn ${seen.market} chart from the last scan (no live zone there right now).`);
+      }
+      return new Response("ok");
+    }
+    if (!msg.text) return new Response("ok");
     const reply = await answer(env, msg.text);
     await sendTelegram(env, reply);
+    // "show me the gold chart" -> also send the bot's marked-up chart
+    if (/\b(chart|draw|show)\b/i.test(msg.text)) {
+      for (const m of findMarkets(msg.text).slice(0, 2)) await sendChart(env, m);
+    }
     return new Response("ok");
   },
 };

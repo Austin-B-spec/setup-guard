@@ -435,3 +435,23 @@ def test_snapshot_for_the_chat_bot(tmp_path):
     gold = d["markets"]["XAUUSD"][0]
     assert gold["poi_zone"] == [100.0, 110.0] and gold["planned"]["stop"] > 110
     assert d["markets"]["GBPUSD"][0]["status"] == "market closed" and d["summary"] == "📊 summary"
+
+
+def test_marked_up_chart_has_every_mark(tmp_path, monkeypatch):
+    """4H POI + 1H sweep, FTS, CISD, entry, SL, TP on one picture."""
+    from guard import markup, main
+    m = bars(SELL_PATH)
+    c = confirm("sell", m, ZONE)
+    poi = dict(ZONE, range_high=112.0, range_low=80.0, range_eq=96.0, dead=False)
+    pl = build_plan("sell", c, poi, m, {}, {"balance": 100, "risk_pct": 2})
+    r = {"name": "Volatility 75 Index", "direction": "sell", "poi": poi, "conf": c, "plan": pl,
+         "frames": {"H4": m, "H1": m}}
+    texts = []
+    real = markup.plt.Axes.annotate
+    monkeypatch.setattr(markup.plt.Axes, "annotate",
+                        lambda self, t, *a, **k: texts.append(t) or real(self, t, *a, **k))
+    out = markup.draw(r, str(tmp_path / "x.png"))
+    assert out and (tmp_path / "x.png").stat().st_size > 10000
+    assert {"Sweep", "FTS", "CISD"} <= set(texts)
+    main.publish_charts([r, {"name": "GBPUSD", "status": "market closed"}], str(tmp_path / "charts"))
+    assert (tmp_path / "charts" / "Volatility_75_Index.png").exists()

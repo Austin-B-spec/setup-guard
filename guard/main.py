@@ -165,6 +165,21 @@ def _side(r):
     return r["direction"].lower()
 
 
+def publish_charts(results, folder):
+    """The chat bot's charts: one marked-up picture per market with a live zone.
+    The workflow puts them on the 'charts' branch (replaced every scan)."""
+    from . import markup
+    os.makedirs(folder, exist_ok=True)
+    for f in os.listdir(folder):
+        os.remove(os.path.join(folder, f))
+    for r in results:
+        if "conf" in r and not r["poi"].get("dead"):
+            try:
+                markup.draw(r, os.path.join(folder, markup.safe_name(r["name"]) + ".png"))
+            except Exception as e:
+                print("chart error:", r["name"], e)
+
+
 def in_quiet_hours(cfg, now=None):
     """True inside your quiet hours (e.g. 22:00-07:00, can cross midnight)."""
     q = cfg.get("quiet_hours") or {}
@@ -454,13 +469,11 @@ async def run(test=False):
                 sent.add(tag); sent_list.append(tag)
                 continue
         photo = None
-        if kind in ("ready", "entry_hit"):
-            try:
-                from .chart import draw
-                photo = draw(r["m15"], r["name"], r["poi"], r["conf"], r.get("plan"),
-                             os.path.join(tempfile.gettempdir(), f"{r['code']}.png"))
-            except Exception as e:
-                print("chart error:", e)
+        try:  # every alert gets the bot's marked-up 4H + 1H chart
+            from . import markup
+            photo = markup.draw(r, os.path.join(tempfile.gettempdir(), markup.safe_name(r["name"]) + ".png"))
+        except Exception as e:
+            print("chart error:", e)
         full, short = message(r, kind)
         if out.send(full, short, photo):  # only remember alerts that really reached you
             sent.add(tag); sent_list.append(tag)
@@ -480,6 +493,7 @@ async def run(test=False):
         journal.write_csv(state, os.path.join(ROOT, "journal.csv"))
         from . import snapshot  # for the Telegram chat bot
         snapshot.write(os.path.join(ROOT, "latest.json"), results, summary(results, unresolved))
+        publish_charts(results, os.path.join(ROOT, "charts_out"))
     except Exception as e:  # never let these files stop a scan
         print("journal/snapshot file error:", e)
 
