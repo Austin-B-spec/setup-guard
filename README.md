@@ -24,9 +24,24 @@ It never places trades. It only watches and tells you.
 | 8 | Change in state of delivery (body close beyond the failed swing's origin) | 15m |
 | 9 | Entry block (FVG or order block from the CISD leg) + stop, targets, risk-to-reward, lot size | 15m |
 
-## Same prices as your chart (your Exness MT5 account)
+## Same prices as your chart (OANDA, the default)
 
-By default the bot reads candles straight from your **Exness** MT5 account, so
+Your chart on thefreechart.com uses OANDA prices (e.g. `OANDA:XAGUSD`). Deriv's
+free feed is a different price source, and its daily candle starts at midnight
+GMT while OANDA's starts at 5 PM New York, so the two draw different candles,
+swings and zones. To match your chart:
+
+1. Open a free OANDA demo (practice) account and create an API token in its account settings.
+2. Add it as the secret `OANDA_API_TOKEN` (Settings → Secrets and variables → Actions).
+
+Forex, metals and indices then come from OANDA with OANDA's candle times.
+Deriv synthetics (Volatility 75, Step Index) and crypto still come from Deriv.
+Every alert says which feed its prices came from.
+
+## Your own MT5 account (Exness, Goat Funded Trader, ...)
+
+Set `data_source: mt5` in `config.yml` and the bot reads candles straight from
+your MT5 account (filled in for **Exness**), so
 zones, entries and stops are your broker's own numbers. MT5 only runs on
 Windows, so the GitHub robot reaches your account through **MetaApi.cloud**:
 
@@ -42,22 +57,8 @@ change `METAAPI_ACCOUNT_ID`, and update `mt5` → `broker`, `symbol_suffix`,
 open instead? Set `connect: terminal` and it reads whatever account the app
 is logged into.
 
-Until MetaApi is set up, the bot falls back to OANDA (if `OANDA_API_TOKEN`
+If MetaApi isn't set up, the bot falls back to OANDA (if `OANDA_API_TOKEN`
 is set) and then Deriv, and every alert says which feed it used.
-
-## OANDA prices (fallback)
-
-Your chart on thefreechart.com uses OANDA prices (e.g. `OANDA:XAGUSD`). Deriv's
-free feed is a different price source, and its daily candle starts at midnight
-GMT while OANDA's starts at 5 PM New York, so the two draw different candles,
-swings and zones. To match your chart:
-
-1. Open a free OANDA demo (practice) account and create an API token in its account settings.
-2. Add it as the secret `OANDA_API_TOKEN` (Settings → Secrets and variables → Actions).
-
-Forex, metals and indices then come from OANDA with OANDA's candle times.
-Deriv synthetics (Volatility 75, Step Index) and crypto still come from Deriv.
-Every alert says which feed its prices came from.
 
 ## Chart check (Claude looks at the charts)
 
