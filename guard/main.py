@@ -18,7 +18,7 @@ from . import notify
 from .confirm import confirm
 from .wording import TOTAL, next_rule, now_local, rules_passed, zone_problems
 from .data import Feed, resolve
-from .plan import build_plan
+from .plan import build_plan, estimate_rr
 from .mt5feed import broker_symbol, make_feed
 from .oanda import OandaFeed, instrument
 from .poi import check_manual_zone, find_poi, read_trend
@@ -138,7 +138,12 @@ async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
             r["reason"] = "low probability: structure and trend disagree"
         if conf["step"] >= 9:
             spec = (cfg.get("contract_specs") or {}).get(name, {})
-            r["plan"] = build_plan(direction, conf, poi, h4, spec, cfg["account"])
+            r["plan"] = build_plan(direction, conf, poi, h4, spec, cfg["account"],
+                                   cfg.get("min_reward_risk", 3))
+            if r["plan"]["weak"]:  # your smallest reward is 3x the risk: no READY under that
+                r["valid"], r["status"] = False, "SKIP"
+                r["reason"] = (f"reward to the take profit is {r['plan']['rr_tp']}x the risk, "
+                               f"under your {r['plan']['min_rr']}x minimum")
         results.append(r)
     return results
 
@@ -187,6 +192,11 @@ def message(r, kind, tz="Africa/Lagos"):
     if step < 9:
         lines.append(f"Waiting for: {next_rule(step, side)}")
     lines.append(f"Zone: {zone} | Price now: {fmt(ref)}")
+    if step < 9 and p.get("draw") is not None:
+        est = estimate_rr(r["direction"], p)
+        if est:
+            lines.append(f"Draw on liquidity: {fmt(p['draw'], ref)} - up to about {est}x the risk "
+                         f"(exact take profit comes with the entry)")
     lines.append(f"Trend: {t.get('bias') or '?'}"
                  f" on the {'daily' if t.get('tf') == 'D1' else '4-hour' if t.get('tf') == 'H4' else t.get('tf')} chart")
     if p.get("tapped_before"):
@@ -219,11 +229,11 @@ def message(r, kind, tz="Africa/Lagos"):
         lines += ["",
                   f"Entry: {fmt(pl['entry'], ref)} (entry block {fmt(b['bottom'], ref)} - {fmt(b['top'], ref)})",
                   f"Stop loss: {fmt(pl['stop'], ref)} (tighter option {fmt(pl['stop_tight'], ref)})",
-                  f"Target 1: {fmt(pl['t1'], ref)} (reward {pl['rr1']}x the risk)",
-                  f"Target 2: {fmt(pl['t2'], ref)} (reward {pl['rr2']}x the risk)",
+                  f"Take profit: {fmt(pl['tp'], ref)} (last level before the draw on liquidity) - reward {pl['rr_tp']}x the risk",
+                  f"Draw on liquidity: {fmt(pl['t2'], ref)} ({pl['rr2']}x)",
                   f"Cancel if a 15-min candle body closes beyond {fmt(pl['invalidation'], ref)}"]
         if pl.get("weak"):
-            lines.append("⚠️ Reward is under 2x the risk - the rulebook says skip this one")
+            lines.append(f"⚠️ Reward is under {pl.get('min_rr', 3)}x the risk - under your minimum, skip it")
         if pl.get("risk_warning"):
             lines.append("⚠️ " + pl["risk_warning"])
         elif pl.get("lot"):
