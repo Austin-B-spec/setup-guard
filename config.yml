@@ -71,6 +71,7 @@ vision:
 
 # Which messages you want. true = send, false = stay quiet.
 alerts:
+  new_zone: true      # a new POI zone was found - price hasn't come to it yet
   approaching: true   # price is getting close to a POI
   in_zone: true       # price entered the POI (step 4)
   sweep: false        # 15m liquidity sweep happened (step 5)
