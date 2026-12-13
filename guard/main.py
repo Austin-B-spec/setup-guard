@@ -18,7 +18,7 @@ from . import notify
 from .confirm import confirm
 from .wording import TOTAL, next_rule, now_local, rules_passed, zone_problems
 from .data import Feed, resolve
-from .plan import build_plan, estimate_rr
+from .plan import build_plan, estimate_rr, planned_levels  # noqa: F401
 from .mt5feed import broker_symbol, make_feed
 from .oanda import OandaFeed, instrument
 from .poi import check_manual_zone, find_poi, read_trend
@@ -155,7 +155,7 @@ def zone_key(r):
 
 def alert_for(r):
     step = r["conf"]["step"]
-    return {3: "approaching", 4: "in_zone", 5: "sweep", 6: "sweep", 7: "sweep",
+    return {2: "new_zone", 3: "approaching", 4: "in_zone", 5: "sweep", 6: "sweep", 7: "sweep",
             8: "cisd", 9: "ready", 10: "entry_hit"}.get(step)
 
 
@@ -171,7 +171,7 @@ def message(r, kind, tz="Africa/Lagos"):
     step = c["step"]
     passed = rules_passed(step)
     zone = f"{fmt(p['bottom'], ref)} - {fmt(p['top'], ref)}"
-    head = {"approaching": "👀", "in_zone": "🟡", "sweep": "🟠", "cisd": "🟠",
+    head = {"new_zone": "📌", "approaching": "👀", "in_zone": "🟡", "sweep": "🟠", "cisd": "🟠",
             "ready": "🟢", "entry_hit": "🔵", "invalidated": "🔴"}[kind]
 
     if kind == "invalidated":
@@ -185,18 +185,30 @@ def message(r, kind, tz="Africa/Lagos"):
         title = (f"{head} {r['name']} {side.upper()} - READY, all 9 rules passed"
                  if kind == "ready" else
                  f"{head} {r['name']} {side.upper()} - price is at your entry now")
+    elif kind == "new_zone":
+        title = f"{head} {r['name']} {side.upper()} - new zone found, waiting for price to come to it"
     else:
         title = f"{head} {r['name']} {side.upper()} - {passed} of {TOTAL} rules passed"
 
     lines = [title]
     if step < 9:
         lines.append(f"Waiting for: {next_rule(step, side)}")
-    lines.append(f"Zone: {zone} | Price now: {fmt(ref)}")
-    if step < 9 and p.get("draw") is not None:
-        est = estimate_rr(r["direction"], p)
-        if est:
-            lines.append(f"Draw on liquidity: {fmt(p['draw'], ref)} - up to about {est}x the risk "
-                         f"(exact take profit comes with the entry)")
+    lines.append(f"📍 POI zone (price must come here first): {zone} | Price now: {fmt(ref)}")
+    if step < 9:
+        h4 = (r.get("frames") or {}).get("H4")
+        spread = ((r.get("spec") or {}).get("spread")) or 0
+        pv = planned_levels(r["direction"], p, h4, spread)
+        if pv:
+            stop_where = "above" if side == "sell" else "below"
+            lines += [f"Entry zone: {zone} (exact entry comes after the 15-min confirmation)",
+                      f"Stop loss: {fmt(pv['stop'], ref)} (just {stop_where} the zone, planned)"]
+            if pv["tp"] is not None:
+                lines.append(f"Take profit (exit): {fmt(pv['tp'], ref)} "
+                             f"(last level before the draw on liquidity, planned)")
+            if pv["draw"] is not None:
+                lines.append(f"Draw on liquidity: {fmt(pv['draw'], ref)}")
+            if pv["rr_tp"]:
+                lines.append(f"Reward: about 1:{pv['rr_tp']} (planned)")
     lines.append(f"Trend: {t.get('bias') or '?'}"
                  f" on the {'daily' if t.get('tf') == 'D1' else '4-hour' if t.get('tf') == 'H4' else t.get('tf')} chart")
     if p.get("tapped_before"):
@@ -228,10 +240,12 @@ def message(r, kind, tz="Africa/Lagos"):
     if pl and kind in ("ready", "entry_hit"):
         b = c["entry_block"]
         lines += ["",
-                  f"Entry: {fmt(pl['entry'], ref)} (entry block {fmt(b['bottom'], ref)} - {fmt(b['top'], ref)})",
+                  f"Entry: {fmt(pl['entry'], ref)}",
+                  f"Entry zone: {fmt(b['bottom'], ref)} - {fmt(b['top'], ref)} (the 15-min entry block)",
                   f"Stop loss: {fmt(pl['stop'], ref)} (tighter option {fmt(pl['stop_tight'], ref)})",
-                  f"Take profit: {fmt(pl['tp'], ref)} (last level before the draw on liquidity) - reward {pl['rr_tp']}x the risk",
-                  f"Draw on liquidity: {fmt(pl['t2'], ref)} ({pl['rr2']}x)",
+                  f"Take profit (exit): {fmt(pl['tp'], ref)} (last level before the draw on liquidity)",
+                  f"Draw on liquidity: {fmt(pl['t2'], ref)}",
+                  f"Reward: 1:{pl['rr_tp']} (1:{pl['rr2']} if you hold to the draw)",
                   f"Cancel if a 15-min candle body closes beyond {fmt(pl['invalidation'], ref)}"]
         if pl.get("weak"):
             lines.append(f"⚠️ Reward is under {pl.get('min_rr', 3)}x the risk - under your minimum, skip it")

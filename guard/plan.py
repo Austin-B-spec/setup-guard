@@ -4,6 +4,43 @@ import math
 from .structure import pivots
 
 
+def _targets(direction, h4, entry, t2):
+    """T1 = internal range liquidity (nearest 4H swing between entry and the draw).
+    TP = Varis's take profit: the LAST range level in front of the draw on
+    liquidity (he exits just before the draw itself). No level in between -> the draw."""
+    if t2 is None:
+        return None, None
+    hs, ls = pivots(h4, 1)
+    pts = [float(h4["low"].iloc[k]) for k in ls] if direction == "sell" else \
+          [float(h4["high"].iloc[k]) for k in hs]
+    inside = [p for p in pts if (t2 < p < entry if direction == "sell" else entry < p < t2)]
+    if not inside:
+        return (entry + t2) / 2, t2
+    if direction == "sell":
+        return max(inside), min(inside)
+    return min(inside), max(inside)
+
+
+def planned_levels(direction, poi, h4, spread=0.0):
+    """Before the 15-min entry exists: the trade as it stands now, so every
+    alert can show POI zone, entry zone, stop loss, take profit and reward.
+    Entry = middle of the zone, stop just beyond the zone, take profit at the
+    last level before the draw on liquidity. The READY alert replaces these
+    with the exact 15-min numbers."""
+    top, bottom, draw = poi.get("top"), poi.get("bottom"), poi.get("draw")
+    if None in (top, bottom):
+        return None
+    buf = max((poi.get("atr_h4") or 0) * 0.05, spread)
+    entry = (top + bottom) / 2
+    stop = top + buf if direction == "sell" else bottom - buf
+    _, tp = _targets(direction, h4, entry, draw) if h4 is not None else (None, draw)
+    risk = abs(entry - stop)
+    rr = round(abs(tp - entry) / risk, 1) if tp is not None and risk > 0 and \
+        ((tp < entry) if direction == "sell" else (tp > entry)) else None
+    return {"entry_low": bottom, "entry_high": top, "stop": stop, "tp": tp,
+            "draw": draw, "rr_tp": rr}
+
+
 def build_plan(direction, conf, poi, h4, spec, account, min_rr=3):
     sign = -1 if direction == "sell" else 1          # sells profit when price falls
     entry = conf["entry"]
@@ -11,17 +48,7 @@ def build_plan(direction, conf, poi, h4, spec, account, min_rr=3):
     sl = conf["protected"] - sign * buf              # beyond the sweep extreme
     sl_tight = conf["failed_swing"] - sign * buf     # beyond the failure to swing
     t2 = poi.get("draw")                             # last BOS low/high = draw on liquidity
-    # T1: internal range liquidity = nearest 4H swing between entry and T2
-    hs, ls = pivots(h4, 1)
-    pts = [float(h4["low"].iloc[k]) for k in ls] if direction == "sell" else \
-          [float(h4["high"].iloc[k]) for k in hs]
-    inside = [p for p in pts if t2 is not None and
-              (t2 < p < entry if direction == "sell" else entry < p < t2)]
-    t1 = (max(inside) if direction == "sell" else min(inside)) if inside else \
-         (entry + t2) / 2 if t2 is not None else None
-    # Varis's take profit: the LAST range level in front of the draw on liquidity
-    # (he exits just before the draw itself). No level in between -> the draw.
-    tp = (min(inside) if direction == "sell" else max(inside)) if inside else t2
+    t1, tp = _targets(direction, h4, entry, t2)
 
     risk = abs(entry - sl)
     rr = lambda t: round(abs(t - entry) / risk, 2) if t is not None and risk > 0 else None

@@ -213,6 +213,12 @@ def test_deriv_default_scan_sends_alert(monkeypatch):
     assert r["trend"]["source"] == "Deriv"
     full, short = main.message(r, "in_zone")
     assert "Prices from Deriv" in full and "Trading range" in full
+    # every alert spells out the trade: POI zone, entry zone, stop loss, take profit, reward
+    for label in ("POI zone", "Entry zone:", "Stop loss:", "Take profit (exit):", "Draw on liquidity:"):
+        assert label in full, label
+    assert "POI zone" in short                                    # WhatsApp short text too
+    new, _ = main.message(r, "new_zone")
+    assert "new zone found" in new and "POI zone" in new
 
 
 def test_under_three_to_one_is_skipped():
@@ -330,3 +336,22 @@ def test_self_test_says_plainly_when_no_key(monkeypatch, tmp_path):
          "trend": {}}
     line = vision.self_test([r], str(tmp_path), "gemini")
     assert "did NOT work" in line and "GEMINI_API_KEY" in line
+
+
+def test_planned_levels_before_the_entry():
+    from guard.plan import planned_levels
+    h4 = bars([(90, 91, 89, 90), (90, 92, 88, 89), (89, 90, 85, 86), (86, 88, 84, 87), (87, 89, 86, 88)])
+    pv = planned_levels("sell", ZONE, h4)
+    assert (pv["entry_low"], pv["entry_high"]) == (100.0, 110.0)
+    assert pv["stop"] > ZONE["top"]                               # stop just above a sell zone
+    assert ZONE["draw"] <= pv["tp"] < ZONE["bottom"]              # TP before the draw
+    assert pv["rr_tp"] and pv["rr_tp"] > 1
+    buy = {"top": 90.0, "bottom": 80.0, "atr_h4": 5.0, "draw": 120.0}
+    pb = planned_levels("buy", buy, None)
+    assert pb["stop"] < 80.0 and pb["tp"] == 120.0                # buys mirror it
+
+
+def test_new_zone_alert_comes_before_price_arrives():
+    from guard.main import alert_for
+    assert alert_for({"conf": {"step": 2}}) == "new_zone"
+    assert alert_for({"conf": {"step": 3}}) == "approaching"
