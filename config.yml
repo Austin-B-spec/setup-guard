@@ -11,9 +11,9 @@ account:
 #   "oanda" = the OANDA prices your thefreechart.com chart shows
 #             (needs the OANDA_API_TOKEN secret)
 #   "deriv" = Deriv's free feed only
-data_source: mt5
+data_source: oanda     # start here; change to mt5 when you trade from Exness or Goat
 
-# Your MT5 account - set up for EXNESS by default (your chart's pairs).
+# Your MT5 account (used when data_source is mt5) - filled in for Exness.
 # connect: "metaapi" = from the cloud, laptop can be off
 # (secrets METAAPI_TOKEN + METAAPI_ACCOUNT_ID). "terminal" = the MT5 app on
 # a Windows PC/VPS running this bot. Until it's set up, the bot uses OANDA/Deriv.
