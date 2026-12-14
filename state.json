@@ -77,7 +77,9 @@
   "EURGBP|sell|0.83691|0.83672|approaching|",
   "EURUSD|sell|1.08072|1.07926|new_zone|",
   "USDCAD|buy|1.43463|1.43296|new_zone|",
-  "USDCHF|buy|0.86072|0.86042|new_zone|"
+  "USDCHF|buy|0.86072|0.86042|new_zone|",
+  "Germany 40|sell|25657.05000|25490.50000|new_zone|",
+  "ETHUSD|sell|1663.78650|1603.07500|new_zone|"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -213,6 +215,18 @@
    "time": "2026-12-14T16:01+00:00",
    "market": "USDCHF",
    "side": "buy",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-14T18:01+00:00",
+   "market": "Germany 40",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-14T18:01+00:00",
+   "market": "ETHUSD",
+   "side": "sell",
    "alert": "new_zone"
   }
  ]
