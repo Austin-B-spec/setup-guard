@@ -46,7 +46,8 @@
   "AUDCAD|sell|0.94441|0.94330|new_zone|",
   "AUDNZD|sell|1.21805|1.21608|new_zone|",
   "EURCHF|buy|0.92744|0.92647|new_zone|",
-  "USDCHF|buy|0.85238|0.85113|new_zone|"
+  "USDCHF|buy|0.85238|0.85113|new_zone|",
+  "XAUUSD|sell|3854.06000|3742.51000|in_zone|2026-12-14 00:00:00+00:00"
  ],
  "tg_offset": 0,
  "unresolved_reported": true
