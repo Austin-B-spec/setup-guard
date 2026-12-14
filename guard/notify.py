@@ -1,5 +1,6 @@
 """Send alerts to Telegram (text + chart) and WhatsApp via CallMeBot (text)."""
 import os
+import time
 import urllib.parse
 
 import requests
@@ -10,26 +11,40 @@ WA_PHONE = os.getenv("WHATSAPP_PHONE", "")
 WA_KEY = os.getenv("WHATSAPP_APIKEY", "")
 
 
-def telegram(text: str, photo: str | None = None) -> bool:
+def _telegram_once(text, photo, base):
+    if photo and os.path.exists(photo) and len(text) <= 1000:
+        with open(photo, "rb") as f:
+            r = requests.post(f"{base}/sendPhoto", data={"chat_id": TG_CHAT, "caption": text},
+                              files={"photo": f}, timeout=30)
+        if r.ok:
+            return True
+        photo = None  # picture refused -> still send the words
+    r = requests.post(f"{base}/sendMessage",
+                      data={"chat_id": TG_CHAT, "text": text[:4000]}, timeout=30)
+    if r.ok and photo and os.path.exists(photo):
+        try:
+            with open(photo, "rb") as f:
+                requests.post(f"{base}/sendPhoto", data={"chat_id": TG_CHAT},
+                              files={"photo": f}, timeout=30)
+        except requests.RequestException as e:
+            print("telegram photo error:", e)
+    return r.ok
+
+
+def telegram(text: str, photo: str | None = None, tries: int = 3) -> bool:
+    """Send to Telegram. A dropped connection is tried again (3 tries, short waits)."""
     if not (TG_TOKEN and TG_CHAT):
         return False
     base = f"https://api.telegram.org/bot{TG_TOKEN}"
-    try:
-        if photo and os.path.exists(photo) and len(text) <= 1000:
-            with open(photo, "rb") as f:
-                r = requests.post(f"{base}/sendPhoto", data={"chat_id": TG_CHAT, "caption": text},
-                                  files={"photo": f}, timeout=30)
-        else:
-            r = requests.post(f"{base}/sendMessage",
-                              data={"chat_id": TG_CHAT, "text": text[:4000]}, timeout=30)
-            if photo and os.path.exists(photo):
-                with open(photo, "rb") as f:
-                    requests.post(f"{base}/sendPhoto", data={"chat_id": TG_CHAT},
-                                  files={"photo": f}, timeout=30)
-        return r.ok
-    except requests.RequestException as e:
-        print("telegram error:", e)
-        return False
+    for attempt in range(tries):
+        try:
+            if _telegram_once(text, photo, base):
+                return True
+        except requests.RequestException as e:
+            print(f"telegram error (try {attempt + 1} of {tries}):", e)
+        if attempt + 1 < tries:
+            time.sleep(2 * (attempt + 1))
+    return False
 
 
 def whatsapp(text: str) -> bool:
