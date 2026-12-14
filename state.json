@@ -79,7 +79,9 @@
   "USDCAD|buy|1.43463|1.43296|new_zone|",
   "USDCHF|buy|0.86072|0.86042|new_zone|",
   "Germany 40|sell|25657.05000|25490.50000|new_zone|",
-  "ETHUSD|sell|1663.78650|1603.07500|new_zone|"
+  "ETHUSD|sell|1663.78650|1603.07500|new_zone|",
+  "XAGUSD|sell|43.54790|43.44900|new_zone|",
+  "AUDCAD|sell|0.93922|0.93715|new_zone|"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -226,6 +228,18 @@
   {
    "time": "2026-12-14T18:01+00:00",
    "market": "ETHUSD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-14T20:01+00:00",
+   "market": "XAGUSD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-14T20:01+00:00",
+   "market": "AUDCAD",
    "side": "sell",
    "alert": "new_zone"
   }
