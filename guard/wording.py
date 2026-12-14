@@ -7,8 +7,9 @@ The 9 rules, in order (same as the Varis rulebook):
   4 Back in zone     price has come back into the zone
   5 Fake-out         on the 15-min, price grabs a nearby high/low (liquidity sweep)
   6 Fake-out confirmed  price breaks the level that started the fake-out
-  7 Failed push      price tries to push the wrong way again and can't
-  8 The turn         a 15-min body closes in the trade's direction (CISD)
+  7 Failure to swing price pushes back but can't make a new high (sell) / low (buy)
+  8 CISD             a body closes past the low (sell) / high (buy) that failure
+                     to swing started from = change in state of delivery
   9 Entry plan       clear entry, stop and targets
 """
 from datetime import datetime, timezone
@@ -43,8 +44,9 @@ def next_rule(step: int, side: str) -> str:
         3: f"price to come back into the {side} zone (it's getting close)",
         4: f"a fake-out: price grabs a nearby 15-min or 30-min {hi} and closes back (liquidity sweep)",
         5: f"price to break the 15-min {lo} that started the fake-out (confirms it)",
-        6: f"price to try to push {push} again and fail (failed push)",
-        7: f"a 15-min candle to close {close} where that failed push started (the turn)",
+        6: f"price to push {push} again and fail to make a new {hi} (failure to swing)",
+        7: f"a candle body to close {close} the {lo} that failure to swing started from "
+           f"(change in state of delivery, CISD)",
         8: "a clean entry block (gap or order block) to form",
     }.get(step, "")
 
