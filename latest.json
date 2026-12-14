@@ -1,12 +1,12 @@
 {
- "time": "2026-12-14T10:04+00:00",
- "summary": "\ud83d\udcca Setup Guard - 14 Dec, 11:04 AM\n\nWATCHING (best first):\n\u23f3 Volatility 50 Index BUY: 3 of 9 rules passed\n    Waiting for: price to come back into the buy zone (it's getting close)\n    Zone 72.867 - 73.731 | price now 74.379\n\u23f3 Germany 40 SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone (it's getting close)\n    Zone 25,490.50 - 25,657.05 | price now 25,418.55\n\u23f3 XAUUSD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 3,742.51 - 3,854.06 | price now 3,692.72\n\u23f3 BTCUSD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 55,027.22 - 55,836.10 | price now 46,884.32\n\u23f3 US Tech 100 SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 27,045.70 - 27,500.55 | price now 26,417.60\n\u23f3 GBPUSD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 1.30427 - 1.30628 | price now 1.28893\n\u23f3 Step Index 200 SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 11,531.80 - 11,535.60 | price now 11,376.60\n\u23f3 GBPJPY SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 210.079 - 210.421 | price now 208.686\n\u23f3 EURUSD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 1.08855 - 1.08978 | price now 1.07628\n\u23f3 USDCAD BUY: 3 of 9 rules passed\n    Waiting for: price to come back into the buy zone\n    Zone 1.43058 - 1.43061 | price now 1.43926\n\u23f3 EURAUD BUY: 3 of 9 rules passed\n    Waiting for: price to come back into the buy zone\n    Zone 1.64661 - 1.64906 | price now 1.65587\n\u23f3 AUDUSD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 0.65374 - 0.65657 | price now 0.64999\n\u23f3 XAGUSD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 45.032 - 48.708 | price now 42.857\n\u23f3 NZDUSD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 0.53968 - 0.54479 | price now 0.53675\n\u23f3 AUDCAD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 0.94058 - 0.94075 | price now 0.93544\n\u23f3 GBPCAD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 1.86035 - 1.86613 | price now 1.85499\n\u23f3 AUDNZD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 1.21553 - 1.21570 | price now 1.21096\n\u23f3 EURGBP SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 0.83672 - 0.83691 | price now 0.83503\n\u23f3 EURCHF BUY: 3 of 9 rules passed\n    Waiting for: price to come back into the buy zone\n    Zone 0.92647 - 0.92744 | price now 0.93089\n\u23f3 NZDJPY SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 87.553 - 87.717 | price now 86.900\n\u23f3 USDCHF BUY: 3 of 9 rules passed\n    Waiting for: price to come back into the buy zone\n    Zone 0.85307 - 0.85685 | price now 0.86490\n\u23f3 GBPCHF BUY: 3 of 9 rules passed\n    Waiting for: price to come back into the buy zone\n    Zone 1.10977 - 1.11100 | price now 1.11479\n\u23f3 ETHUSD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 1,534.17 - 1,596.56 | price now 1,462.52\n\u23f3 USDJPY BUY: 3 of 9 rules passed\n    Waiting for: price to come back into the buy zone\n    Zone 160.745 - 161.028 | price now 161.913\n\nSKIPPED:\n\u26d4 XAUUSD SELL: skip - the zone broke (a 4-hour candle closed through it)\n\u26d4 Volatility 75 Index BUY: skip - zone isn't valid: there's no liquidity (old highs/lows) in front of it\n\u26d4 UK 100 BUY: skip - the zone broke (a 4-hour candle closed through it)\n\u26d4 GBPAUD BUY: skip - zone isn't valid: there's no liquidity (old highs/lows) in front of it\n\u26d4 EURCAD SELL: skip - the zone broke (a 4-hour candle closed through it)\n\u26d4 EURNZD BUY: skip - zone isn't valid: it left no gap (FVG) behind it; there's no liquidity (old highs/lows) in front of it\n\u26d4 GBPNZD BUY: skip - the zone broke (a 4-hour candle closed through it)\n\nNot watched (not on Deriv's free feed): DXY, CADJPY, XAUEUR, NZDCAD, NZDCHF, NZDSGD, CADCHF\n\nAnalysis only, not financial advice. Confirm on your chart; lot size and risk are your call.",
+ "time": "2026-12-14T11:02+00:00",
+ "summary": "\ud83d\udcca Setup Guard - 14 Dec, 12:02 PM\n\nWATCHING (best first):\n\u23f3 Volatility 50 Index BUY: 3 of 9 rules passed\n    Waiting for: price to come back into the buy zone (it's getting close)\n    Zone 72.867 - 73.731 | price now 74.530\n\u23f3 Germany 40 SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone (it's getting close)\n    Zone 25,490.50 - 25,657.05 | price now 25,311.05\n\u23f3 XAUUSD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 3,742.51 - 3,854.06 | price now 3,681.85\n\u23f3 BTCUSD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 55,027.22 - 55,836.10 | price now 46,835.90\n\u23f3 US Tech 100 SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 27,045.70 - 27,500.55 | price now 26,296.00\n\u23f3 GBPUSD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 1.30427 - 1.30628 | price now 1.28898\n\u23f3 Step Index 200 SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 11,531.80 - 11,535.60 | price now 11,390.20\n\u23f3 GBPJPY SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 210.079 - 210.421 | price now 208.769\n\u23f3 EURUSD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 1.08855 - 1.08978 | price now 1.07609\n\u23f3 USDCAD BUY: 3 of 9 rules passed\n    Waiting for: price to come back into the buy zone\n    Zone 1.43058 - 1.43061 | price now 1.43918\n\u23f3 EURAUD BUY: 3 of 9 rules passed\n    Waiting for: price to come back into the buy zone\n    Zone 1.64661 - 1.64906 | price now 1.65574\n\u23f3 AUDUSD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 0.65374 - 0.65657 | price now 0.64992\n\u23f3 XAGUSD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 45.032 - 48.708 | price now 42.657\n\u23f3 NZDUSD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 0.53968 - 0.54479 | price now 0.53720\n\u23f3 AUDCAD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 0.94058 - 0.94075 | price now 0.93531\n\u23f3 GBPCAD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 1.86035 - 1.86613 | price now 1.85503\n\u23f3 AUDNZD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 1.21553 - 1.21570 | price now 1.20980\n\u23f3 EURGBP SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 0.83672 - 0.83691 | price now 0.83482\n\u23f3 EURCHF BUY: 3 of 9 rules passed\n    Waiting for: price to come back into the buy zone\n    Zone 0.92647 - 0.92744 | price now 0.93038\n\u23f3 NZDJPY SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 87.553 - 87.717 | price now 87.012\n\u23f3 USDCHF BUY: 3 of 9 rules passed\n    Waiting for: price to come back into the buy zone\n    Zone 0.85307 - 0.85685 | price now 0.86461\n\u23f3 GBPCHF BUY: 3 of 9 rules passed\n    Waiting for: price to come back into the buy zone\n    Zone 1.10977 - 1.11100 | price now 1.11445\n\u23f3 ETHUSD SELL: 3 of 9 rules passed\n    Waiting for: price to come back into the sell zone\n    Zone 1,534.17 - 1,596.56 | price now 1,453.84\n\u23f3 USDJPY BUY: 3 of 9 rules passed\n    Waiting for: price to come back into the buy zone\n    Zone 160.745 - 161.028 | price now 161.974\n\nSKIPPED:\n\u26d4 XAUUSD SELL: skip - the zone broke (a 4-hour candle closed through it)\n\u26d4 Volatility 75 Index BUY: skip - zone isn't valid: there's no liquidity (old highs/lows) in front of it\n\u26d4 UK 100 BUY: skip - the zone broke (a 4-hour candle closed through it)\n\u26d4 GBPAUD BUY: skip - reward to the take profit is 0.18x the risk, under your 3x minimum\n\u26d4 EURCAD SELL: skip - the zone broke (a 4-hour candle closed through it)\n\u26d4 EURNZD BUY: skip - zone isn't valid: it left no gap (FVG) behind it; there's no liquidity (old highs/lows) in front of it\n\u26d4 GBPNZD BUY: skip - the zone broke (a 4-hour candle closed through it)\n\nNot watched (not on Deriv's free feed): DXY, CADJPY, XAUEUR, NZDCAD, NZDCHF, NZDSGD, CADCHF\n\nAnalysis only, not financial advice. Confirm on your chart; lot size and risk are your call.",
  "markets": {
   "XAUUSD": [
    {
     "status": "WAIT",
     "reason": null,
-    "price": 3692.72,
+    "price": 3681.85,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -28,7 +28,7 @@
    {
     "status": "SKIP",
     "reason": "the zone broke (a 4-hour candle closed through it)",
-    "price": 3692.72,
+    "price": 3681.85,
     "side": "sell",
     "step": 0,
     "poi_zone": [
@@ -52,7 +52,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 46884.317,
+    "price": 46835.901,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -76,7 +76,7 @@
    {
     "status": "SKIP",
     "reason": "zone isn't valid: there's no liquidity (old highs/lows) in front of it",
-    "price": 43763.1372,
+    "price": 44076.71,
     "side": "buy",
     "step": 2,
     "poi_zone": [
@@ -100,7 +100,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 26417.6,
+    "price": 26296.0,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -124,7 +124,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.28893,
+    "price": 1.28898,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -148,7 +148,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 74.3786,
+    "price": 74.5302,
     "side": "buy",
     "step": 3,
     "poi_zone": [
@@ -172,7 +172,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 11376.6,
+    "price": 11390.2,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -196,7 +196,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 208.686,
+    "price": 208.769,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -220,7 +220,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.07628,
+    "price": 1.07609,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -244,7 +244,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.43926,
+    "price": 1.43918,
     "side": "buy",
     "step": 2,
     "poi_zone": [
@@ -268,7 +268,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.65587,
+    "price": 1.65574,
     "side": "buy",
     "step": 2,
     "poi_zone": [
@@ -292,7 +292,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 25418.55,
+    "price": 25311.05,
     "side": "sell",
     "step": 3,
     "poi_zone": [
@@ -316,7 +316,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 0.64999,
+    "price": 0.64992,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -340,7 +340,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 42.8573,
+    "price": 42.6574,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -364,7 +364,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 0.53675,
+    "price": 0.5372,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -388,7 +388,7 @@
    {
     "status": "SKIP",
     "reason": "the zone broke (a 4-hour candle closed through it)",
-    "price": 10803.0,
+    "price": 10786.8,
     "side": "buy",
     "step": 0,
     "poi_zone": [
@@ -412,7 +412,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 0.93544,
+    "price": 0.93531,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -436,7 +436,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.85499,
+    "price": 1.85503,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -459,10 +459,10 @@
   "GBPAUD": [
    {
     "status": "SKIP",
-    "reason": "zone isn't valid: there's no liquidity (old highs/lows) in front of it",
-    "price": 1.98302,
+    "reason": "reward to the take profit is 0.18x the risk, under your 3x minimum",
+    "price": 1.98336,
     "side": "buy",
-    "step": 7,
+    "step": 10,
     "poi_zone": [
      1.97523,
      1.97882
@@ -473,10 +473,11 @@
     "high_probability": true,
     "zone_broke": false,
     "valid": false,
-    "planned": {
-     "stop": 1.974955,
+    "trade": {
+     "entry": 1.983205,
+     "stop": 1.977635,
      "tp": 1.98418,
-     "rr_tp": 3.5
+     "rr_tp": 0.18
     }
    }
   ],
@@ -484,7 +485,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.21096,
+    "price": 1.2098,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -508,7 +509,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 0.83503,
+    "price": 0.83482,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -532,7 +533,7 @@
    {
     "status": "SKIP",
     "reason": "the zone broke (a 4-hour candle closed through it)",
-    "price": 1.54897,
+    "price": 1.54862,
     "side": "sell",
     "step": 0,
     "poi_zone": [
@@ -556,7 +557,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 0.93089,
+    "price": 0.93038,
     "side": "buy",
     "step": 2,
     "poi_zone": [
@@ -580,9 +581,9 @@
    {
     "status": "SKIP",
     "reason": "zone isn't valid: it left no gap (FVG) behind it; there's no liquidity (old highs/lows) in front of it",
-    "price": 2.00521,
+    "price": 2.0031,
     "side": "buy",
-    "step": 4,
+    "step": 5,
     "poi_zone": [
      1.99755,
      2.00831
@@ -604,7 +605,7 @@
    {
     "status": "SKIP",
     "reason": "the zone broke (a 4-hour candle closed through it)",
-    "price": 2.40138,
+    "price": 2.39946,
     "side": "buy",
     "step": 0,
     "poi_zone": [
@@ -628,7 +629,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 86.9,
+    "price": 87.012,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -652,7 +653,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 0.8649,
+    "price": 0.86461,
     "side": "buy",
     "step": 2,
     "poi_zone": [
@@ -676,7 +677,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.11479,
+    "price": 1.11445,
     "side": "buy",
     "step": 2,
     "poi_zone": [
@@ -700,7 +701,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1462.515,
+    "price": 1453.835,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -724,7 +725,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 161.913,
+    "price": 161.974,
     "side": "buy",
     "step": 2,
     "poi_zone": [
