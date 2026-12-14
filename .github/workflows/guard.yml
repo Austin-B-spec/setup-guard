@@ -59,11 +59,23 @@ jobs:
           git config user.name "setup-guard"
           git config user.email "setup-guard@users.noreply.github.com"
 
+          publish_charts() {
+            # the chat bot's marked-up charts go to the 'charts' branch, replaced every
+            # scan (one commit, no history), so the repo doesn't grow
+            ls charts_out/*.png >/dev/null 2>&1 || return 0
+            rm -rf /tmp/charts && mkdir -p /tmp/charts && cp charts_out/*.png /tmp/charts/
+            ( cd /tmp/charts && git init -q && git checkout -q -b charts && git add . \
+              && git -c user.name=setup-guard -c user.email=setup-guard@users.noreply.github.com \
+                 commit -q -m "latest charts" \
+              && git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" charts ) \
+              || echo "could not publish charts this time"
+          }
+
           save() {
             # Save which alerts were sent (so you never get the same one twice) and,
             # once a day, a heartbeat so GitHub never switches the schedule off.
             date -u +%F > .heartbeat
-            git add state.json .heartbeat journal.csv
+            git add state.json .heartbeat journal.csv latest.json
             git diff --cached --quiet && return 0
             git commit -q -m "update state"
             for i in 1 2 3; do
@@ -76,6 +88,7 @@ jobs:
           if [ "$TEST_RUN" = "true" ]; then
             python -m guard.main --test
             save
+            publish_charts
             exit 0
           fi
 
@@ -85,6 +98,7 @@ jobs:
             git pull -q --rebase -X theirs || true
             python -m guard.main || echo "scan failed; trying again next time"
             save
+            publish_charts
             now=$(date +%s)
             # next scan: 1 minute after the next candle close for this interval
             next=$(( (now / every + 1) * every + 60 ))

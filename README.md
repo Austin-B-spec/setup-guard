@@ -80,6 +80,21 @@ alert then shows TAKE / WAIT / SKIP and the problems it saw.
 No key = no check; alerts still go out as normal. Settings are under `vision`
 in `config.yml`.
 
+## Chat with your bot on Telegram (free)
+
+Message your bot like a person: "how's gold looking?", "where's my stop on V75?",
+"what's a CISD?", "how's my win rate?". It answers straight away (not on the
+hour), with Google Gemini as its brain, Varis's rules, the last scan
+(`latest.json`), your journal (`journal.csv`) and a live Deriv price. It only
+answers your own chat (`TELEGRAM_CHAT_ID`) and never places trades.
+Send `status` for the last scan and `journal` for your results.
+
+It runs on Cloudflare Workers' free plan (`worker/`). To put it live, add a
+Cloudflare API token as the secret `CLOUDFLARE_API_TOKEN` (Cloudflare → My
+Profile → API Tokens → Create Token → "Edit Cloudflare Workers"), then run
+Actions → chat-bot. If your Cloudflare login has more than one account, also
+add `CLOUDFLARE_ACCOUNT_ID`.
+
 ## Messages you get
 
 - 👀 approaching a zone
