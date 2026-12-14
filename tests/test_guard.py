@@ -589,3 +589,18 @@ def test_slow_gemini_moves_to_next_model(monkeypatch):
     monkeypatch.setattr(vision.urllib.request, "urlopen", urlopen)
     v = vision._ask_gemini([("4H", b"png")], "check", models=["slow-model", "next-model"])
     assert v and v["verdict"] == "wait" and len(tried) == 2
+
+
+def test_sweep_must_take_first_mitigation_high():
+    """Varis: the first touch of the zone is liquidity. A sweep of an old high
+    from before price reached the zone doesn't count."""
+    rows = [
+        (95, 97, 94, 96.5), (96.5, 98, 96, 97.5), (97.5, 99.5, 97, 98.0),   # 2: old high 99.5
+        (98.0, 98.5, 96.5, 97.0), (97.0, 98.0, 96.0, 96.5),
+        (96.5, 101.0, 96.4, 99.0),        # 5: first touch of the zone, wick takes the OLD 99.5 high
+        (99.0, 99.2, 97.5, 98.0), (98.0, 98.4, 97.0, 97.2),
+    ]
+    c = confirm("sell", bars(rows), {"top": 110.0, "bottom": 100.0, "atr_h4": 5.0})
+    assert c["step"] == 4            # in the zone, but grabbing an old high isn't the sweep
+    c2 = confirm("sell", bars(SELL_PATH), ZONE)
+    assert c2["step"] >= 8 and c2["swept_level"] == 103            # sweeps the first-mitigation high
