@@ -149,7 +149,7 @@ def _parse_json(text):
     return json.loads(m.group(0)) if m else None
 
 
-def _ask_gemini(images, ask, models=None, timeout=60):
+def _ask_gemini(images, ask, models=None, timeout=90):
     """Google Gemini, free tier. Plain HTTPS, no extra package."""
     key = (os.getenv("GEMINI_API_KEY") or "").strip()  # a pasted key often ends in a newline
     parts = []
@@ -171,6 +171,11 @@ def _ask_gemini(images, ask, models=None, timeout=60):
             # model gone or busy / free limit hit -> try the next free model
             global LAST_ERROR
             LAST_ERROR = f"{model} answered {e.code}"
+            print(f"chart check: {LAST_ERROR}")
+            continue
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            # slow or dropped answer -> try the next free model instead of giving up
+            LAST_ERROR = f"{model} timed out or dropped ({type(e).__name__})"
             print(f"chart check: {LAST_ERROR}")
             continue
         cand = (out.get("candidates") or [{}])[0]

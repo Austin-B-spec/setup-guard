@@ -546,3 +546,46 @@ def test_alert_says_which_zone_and_what_comes_next():
     assert "broke through 1 nearer zone" in full
     assert "next zone: 3,700.00 - 3,720.00" in full
     assert "30-minute" in full
+
+
+def test_telegram_tries_again_after_a_dropped_connection(monkeypatch):
+    import requests
+    from guard import notify
+    monkeypatch.setattr(notify, "TG_TOKEN", "x")
+    monkeypatch.setattr(notify, "TG_CHAT", "1")
+    monkeypatch.setattr(notify.time, "sleep", lambda s: None)
+    calls = []
+
+    class Ok:
+        ok = True
+
+    def post(url, **kw):
+        calls.append(url)
+        if len(calls) == 1:
+            raise requests.ConnectionError("Connection reset by peer")
+        return Ok()
+
+    monkeypatch.setattr(notify.requests, "post", post)
+    assert notify.telegram("hello") is True and len(calls) == 2
+
+
+def test_slow_gemini_moves_to_next_model(monkeypatch):
+    from guard import vision
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    tried = []
+
+    class Resp:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self):
+            return b'{"candidates":[{"content":{"parts":[{"text":"{\\"verdict\\":\\"wait\\",\\"matches_rules\\":true,\\"levels_look_right\\":true,\\"problems\\":[],\\"summary\\":\\"ok\\"}"}]}}]}'
+
+    def urlopen(req, timeout=None):
+        tried.append(req.full_url)
+        if len(tried) == 1:
+            raise TimeoutError("The read operation timed out")
+        return Resp()
+
+    monkeypatch.setattr(vision.urllib.request, "urlopen", urlopen)
+    v = vision._ask_gemini([("4H", b"png")], "check", models=["slow-model", "next-model"])
+    assert v and v["verdict"] == "wait" and len(tried) == 2
