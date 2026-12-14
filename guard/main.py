@@ -23,11 +23,12 @@ from .risk import lot_size, spec_for, usd_rates
 from . import journal
 from .mt5feed import broker_symbol, make_feed
 from .oanda import OandaFeed, instrument
-from .poi import check_manual_zone, find_poi, read_trend
+from .frames import resample
+from .poi import check_manual_zone, find_poi, find_pois, pick_zone, read_trend
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE_FILE = os.path.join(ROOT, "state.json")
-COUNTS = {"D1": 150, "H4": 300, "H1": 400, "M15": 400}
+COUNTS = {"D1": 150, "H4": 300, "H1": 1500, "M15": 400}  # 1500 x 1H also builds the 6H/8H
 DISCLAIMER = "Analysis only, not financial advice. Confirm on your chart; lot size and risk are your call."
 
 
@@ -96,12 +97,33 @@ async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
     d1, h4, h1, m15 = (closed(data[t]) for t in ("D1", "H4", "H1", "M15"))
     price = float(m15_all["close"].iloc[-1])
 
-    trend = read_trend(d1, h4)
-    trend["source"] = source
+    # Structure chart: the 4-hour. Only when the 4-hour has no clear structure
+    # (no clear trend, or no valid zone) does the bot try the 6-hour, then the 8-hour.
+    trend = picked = None
+    for tf, frame in (("H4", h4), ("H6", None), ("H8", None)):
+        if frame is None:
+            frame = closed(resample(data["H1"], tf))
+        t = read_trend(d1, frame)
+        t["source"], t["zone_tf"] = source, tf
+        if trend is None:
+            trend = t
+        if not t["bias"] or t["choppy"]:
+            continue
+        zone, broken, nxt = pick_zone(find_pois(t["direction"], d1, frame, h1))
+        if zone:
+            trend, picked, h4 = t, (zone, broken, nxt), frame
+            break
     results = []
     zones = []
-    if trend["bias"] and not trend["choppy"]:
-        p = find_poi(trend["direction"], d1, h4, h1)
+    if picked:
+        p, broken, nxt = picked
+        p["source"] = "auto"
+        p["broken_before"] = broken
+        p["next_zone"] = ({"top": nxt["top"], "bottom": nxt["bottom"], "kind": nxt["kind"]}
+                          if nxt else None)
+        zones.append((trend["direction"], p))
+    elif trend["bias"] and not trend["choppy"]:
+        p = find_poi(trend["direction"], d1, h4, h1)  # show why the 4-hour zone fails
         if p:
             p["source"] = "auto"
             zones.append((trend["direction"], p))
@@ -124,7 +146,14 @@ async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
         return [{"name": name, "status": "SKIP", "reason": reason, "trend": trend, "price": price}]
 
     for direction, poi in zones:
-        conf = confirm(direction, m15, poi) if not poi["dead"] else {"step": 0, "notes": []}
+        conf = {"step": 0, "notes": []}
+        if not poi["dead"]:
+            # the sweep can show on the 15-minute or the 30-minute: use whichever is further along
+            conf = confirm(direction, m15, poi)
+            conf["tf"] = "M15"
+            c30 = confirm(direction, closed(resample(data["M15"], "M30")), poi)
+            if c30["step"] > conf["step"] and c30["step"] >= 5:
+                conf, conf["tf"] = c30, "M30"
         r = {"name": name, "code": code or name, "direction": direction, "trend": trend, "poi": poi,
              "conf": conf, "price": price, "m15": m15_all,
              "frames": {"D1": d1, "H4": h4, "H1": h1, "M15": m15_all}}
@@ -264,6 +293,22 @@ def message(r, kind, tz="Africa/Lagos"):
     if step < 9:
         lines.append(f"Waiting for: {next_rule(step, side)}")
     lines.append(f"📍 POI zone (price must come here first): {zone} | Price now: {fmt(ref)}")
+    tfname = {"H4": "4-hour", "H6": "6-hour", "H8": "8-hour"}
+    if p.get("of"):
+        lines.append(f"Zone {p['rank']} of {p['of']} ({p.get('kind', 'zone')}) on the "
+                     f"{tfname.get(t.get('zone_tf'), '4-hour')} chart")
+    if p.get("broken_before"):
+        n = p["broken_before"]
+        lines.append(f"Price broke through {n} nearer zone{'s' if n > 1 else ''} with no confirmation, "
+                     f"so the bot moved on to this one")
+    if t.get("zone_tf") in ("H6", "H8"):
+        lines.append(f"The 4-hour had no clear structure, so this comes from the {tfname[t['zone_tf']]}")
+    if p.get("next_zone") and step < 9:
+        nz = p["next_zone"]
+        lines.append(f"If this zone breaks with no confirmation, next zone: "
+                     f"{fmt(nz['bottom'], ref)} - {fmt(nz['top'], ref)}")
+    if (r.get("conf") or {}).get("tf") == "M30":
+        lines.append("The sweep showed on the 30-minute chart")
     if step < 9:
         h4 = (r.get("frames") or {}).get("H4")
         spread = ((r.get("spec") or {}).get("spread")) or 0

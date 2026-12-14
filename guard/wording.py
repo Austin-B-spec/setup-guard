@@ -41,7 +41,7 @@ def next_rule(step: int, side: str) -> str:
     return {
         2: f"price to come back into the {side} zone",
         3: f"price to come back into the {side} zone (it's getting close)",
-        4: f"a fake-out: price grabs a nearby 15-min {hi} and closes back (liquidity sweep)",
+        4: f"a fake-out: price grabs a nearby 15-min or 30-min {hi} and closes back (liquidity sweep)",
         5: f"price to break the 15-min {lo} that started the fake-out (confirms it)",
         6: f"price to try to push {push} again and fail (failed push)",
         7: f"a 15-min candle to close {close} where that failed push started (the turn)",

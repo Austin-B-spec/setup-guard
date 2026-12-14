@@ -76,7 +76,8 @@ def draw(r, path, bars_h4=120, bars_h1=120):
     _level(a4, p.get("range_high"), "range high", "#7f7f7f", n4, ":")
     _level(a4, p.get("range_low"), "range low", "#7f7f7f", n4, ":")
     _level(a4, p.get("range_eq"), "50%", "#9467bd", n4, ":")
-    a4.set_title("4-hour: POI zone and true trading range", fontsize=10)
+    tfname = {"H6": "6-hour", "H8": "8-hour"}.get((r.get("trend") or {}).get("zone_tf"), "4-hour")
+    a4.set_title(f"{tfname}: POI zone and true trading range", fontsize=10)
 
     # 1-hour: POI + what happened inside it
     _candles(a1, h1)

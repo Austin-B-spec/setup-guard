@@ -24,6 +24,19 @@ It never places trades. It only watches and tells you.
 | 8 | Change in state of delivery (body close beyond the failed swing's origin) | 15m |
 | 9 | Entry block (FVG or order block from the CISD leg) + stop, targets, risk-to-reward, lot size | 15m |
 
+## Every zone, every timeframe (Varis)
+
+- **Every zone:** the bot lists every POI inside the last break-of-structure leg
+  (the extreme order block, other order blocks, fair value gaps), nearest to price
+  first. It watches the nearest one for the confirmation. If price breaks through a
+  zone with no confirmation, it moves on to the next zone and tells you.
+- **Timeframes:** Daily for direction, 4-hour for structure and zones, 1-hour to
+  sharpen the zone, 15-minute for the confirmation.
+- **6-hour and 8-hour:** used only when the 4-hour has no clear structure. They are
+  built from 1-hour candles, so every price source gives the same charts.
+- **30-minute:** after price reaches the zone, the sweep can show on the 15-minute or
+  the 30-minute. The bot checks both and says which one.
+
 ## Prices: free Deriv feed (the default)
 
 The bot reads Deriv's free price feed - no sign-up, no cost. Chart on your
