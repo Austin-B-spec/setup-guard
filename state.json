@@ -71,7 +71,8 @@
   "AUDNZD|sell|1.21570|1.21553|new_zone|",
   "GBPUSD|sell|1.29730|1.29380|new_zone|",
   "EURUSD|sell|1.08497|1.08225|new_zone|",
-  "USDJPY|buy|161.24100|160.96600|new_zone|"
+  "USDJPY|buy|161.24100|160.96600|new_zone|",
+  "GBPCAD|sell|1.86613|1.86035|approaching|"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -172,6 +173,12 @@
    "market": "USDJPY",
    "side": "buy",
    "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-14T13:01+00:00",
+   "market": "GBPCAD",
+   "side": "sell",
+   "alert": "approaching"
   }
  ]
 }
