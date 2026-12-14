@@ -48,7 +48,9 @@
   "EURCHF|buy|0.92744|0.92647|new_zone|",
   "USDCHF|buy|0.85238|0.85113|new_zone|",
   "XAUUSD|sell|3854.06000|3742.51000|in_zone|2026-12-14 00:00:00+00:00",
-  "EURAUD|buy|1.64906|1.64661|new_zone|"
+  "EURAUD|buy|1.64906|1.64661|new_zone|",
+  "US Tech 100|sell|27747.55000|27631.95000|new_zone|",
+  "Germany 40|sell|26076.55000|25990.55000|new_zone|"
  ],
  "tg_offset": 0,
  "unresolved_reported": true
