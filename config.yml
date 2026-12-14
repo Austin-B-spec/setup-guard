@@ -10,6 +10,25 @@ account:
 # (no READY alert). Varis usually gets 1:4 to 1:15; every alert shows the real number.
 min_reward_risk: 3
 
+# Stop for the day after this many losing trades (from the journal).
+# READY alerts pause until tomorrow; 0 = off.
+daily_loss_limit: 2
+
+# No alerts during these hours (Lagos time); they're held and sent after.
+# Turn on and set your own hours, e.g. school, calls, sleep.
+quiet_hours:
+  enabled: false
+  start: "22:00"
+  end: "07:00"
+  tz: Africa/Lagos
+
+# Trade journal: every alert is logged; every READY setup is followed until it
+# hits take profit (win) or stop loss (loss). Results go to Telegram and to
+# journal.csv. Weekly summary on Sunday evening, or send "journal" any time.
+journal:
+  enabled: true
+  tell_missed: false   # true = also tell you when a READY setup never filled
+
 # Where prices come from (the bot falls back down this list per market):
 #   "deriv" = Deriv's free feed - FREE, no sign-up, the same prices as your
 #             Deriv MT5 chart (default)
