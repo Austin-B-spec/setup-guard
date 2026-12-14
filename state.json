@@ -66,7 +66,9 @@
   "EURGBP|sell|0.83691|0.83672|new_zone|",
   "NZDJPY|sell|87.71700|87.55300|new_zone|",
   "USDCHF|buy|0.85685|0.85307|new_zone|",
-  "ETHUSD|sell|1596.55700|1534.17350|new_zone|"
+  "ETHUSD|sell|1596.55700|1534.17350|new_zone|",
+  "AUDCAD|sell|0.94075|0.94058|new_zone|",
+  "AUDNZD|sell|1.21570|1.21553|new_zone|"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -135,6 +137,18 @@
   {
    "time": "2026-12-14T10:04+00:00",
    "market": "ETHUSD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-14T11:01+00:00",
+   "market": "AUDCAD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-14T11:01+00:00",
+   "market": "AUDNZD",
    "side": "sell",
    "alert": "new_zone"
   }
