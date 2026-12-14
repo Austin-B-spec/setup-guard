@@ -455,3 +455,94 @@ def test_marked_up_chart_has_every_mark(tmp_path, monkeypatch):
     assert {"Sweep", "FTS", "CISD"} <= set(texts)
     main.publish_charts([r, {"name": "GBPUSD", "status": "market closed"}], str(tmp_path / "charts"))
     assert (tmp_path / "charts" / "Volatility_75_Index.png").exists()
+
+
+def test_every_zone_in_the_leg_nearest_first():
+    from guard.poi import find_pois
+    zones = find_pois("sell", load("D1"), load("H4"))
+    assert zones, "should find zones"
+    assert any(z["kind"].startswith("order block (extreme)") for z in zones)
+    bottoms = [z["bottom"] for z in zones]
+    assert bottoms == sorted(bottoms)                      # nearest (lowest) first for a sell
+    extreme = next(z for z in zones if z["kind"].startswith("order block (extreme)"))
+    assert extreme["top"] == pytest.approx(3689.63)        # same extreme zone as before
+    buys = find_pois("buy", mirror(load("D1")), mirror(load("H4")))
+    assert [round(-z["top"], 2) for z in buys] == [round(z["bottom"], 2) for z in zones]
+
+
+def test_broken_zone_moves_on_to_the_next():
+    from guard.poi import pick_zone
+    z1 = {"top": 2, "bottom": 1, "valid": True, "dead": True, "kind": "fair value gap"}
+    z2 = {"top": 4, "bottom": 3, "valid": False, "dead": False, "kind": "order block"}
+    z3 = {"top": 6, "bottom": 5, "valid": True, "dead": False, "kind": "order block"}
+    z4 = {"top": 8, "bottom": 7, "valid": True, "dead": False, "kind": "order block (extreme)"}
+    zone, broken, nxt = pick_zone([z1, z2, z3, z4])
+    assert zone is z3 and broken == 1 and nxt is z4        # invalid zone skipped, broken one counted
+    assert zone["rank"] == 2 and zone["of"] == 3
+    assert pick_zone([z1]) == (None, 1, None)
+
+
+def test_bigger_candles_built_from_smaller_ones():
+    from guard.frames import resample
+    t = pd.date_range("2026-12-01 00:00", periods=16, freq="1h", tz="UTC")
+    h1 = pd.DataFrame({"time": t, "open": range(16), "high": [x + 5 for x in range(16)],
+                       "low": [x - 1 for x in range(16)], "close": [x + 1 for x in range(16)]})
+    h8 = resample(h1, "H8")
+    assert len(h8) == 2
+    assert h8.iloc[0][["open", "high", "low", "close"]].tolist() == [0, 12, -1, 8]
+    assert len(resample(h1, "H6")) == 3
+    m15 = bars(SELL_PATH)
+    m30 = resample(m15, "M30")
+    assert len(m30) == 10 and m30["high"].iloc[0] == 90
+
+
+def test_six_hour_used_only_when_four_hour_is_unclear(monkeypatch):
+    import asyncio, yaml
+    from guard import main
+    cfg = yaml.safe_load(open("config.yml"))
+    cfg["manual_zones"] = {}
+    d1, h4 = load("D1"), load("H4")
+    shift = pd.Timestamp.now(tz="UTC") - h4["time"].iloc[-1]
+    d1["time"] += shift
+    h4["time"] += shift
+    h1 = h4.copy()   # the fake feed's 1-hour builds the 6-hour
+
+    class FakeFeed:
+        async def candles(self, code, tf, n):
+            return {"D1": d1, "H4": h4, "H1": h1, "M15": h4}[tf]
+
+    real = main.read_trend
+    seen = []
+
+    def fake_trend(d, frame):
+        gap = frame["time"].diff().median()
+        seen.append(gap)
+        t = real(d, frame)
+        if gap == pd.Timedelta(hours=4):
+            t.update(choppy=True)          # pretend the 4-hour has no clear structure
+        return t
+
+    monkeypatch.setattr(main, "read_trend", fake_trend)
+    res = asyncio.run(main.scan_market(FakeFeed(), "frxXAUUSD", "XAUUSD", cfg))
+    assert len(seen) >= 2                               # 4-hour first, then a fallback chart
+    auto = [x for x in res if "conf" in x and x["poi"].get("source") == "auto"]
+    assert auto, "the 6-hour/8-hour fallback should still find a zone"
+    if auto:
+        assert auto[0]["trend"]["zone_tf"] in ("H6", "H8")
+        full, _ = main.message(auto[0], "new_zone")
+        assert "The 4-hour had no clear structure" in full
+
+
+def test_alert_says_which_zone_and_what_comes_next():
+    from guard import main
+    r = {"name": "XAUUSD", "direction": "sell", "price": 3600.0, "valid": True,
+         "trend": {"bias": "down", "tf": "D1", "zone_tf": "H4", "source": "Deriv"},
+         "poi": {"top": 3690.0, "bottom": 3650.0, "rank": 2, "of": 3, "kind": "fair value gap",
+                 "broken_before": 1, "next_zone": {"top": 3720.0, "bottom": 3700.0},
+                 "checks": {}, "draw": 3420.0, "bos_level": 3500.0, "atr_h4": 20.0},
+         "conf": {"step": 4, "notes": [], "tf": "M30"}}
+    full, _ = main.message(r, "in_zone")
+    assert "Zone 2 of 3 (fair value gap)" in full
+    assert "broke through 1 nearer zone" in full
+    assert "next zone: 3,700.00 - 3,720.00" in full
+    assert "30-minute" in full

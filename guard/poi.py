@@ -123,13 +123,96 @@ def find_poi(direction, d1, h4, h1=None, n=2):
     if direction == "sell":
         return _sell_poi(d1, h4, h1, n)
     p = _sell_poi(mirror(d1), mirror(h4), mirror(h1) if h1 is not None else None, n)
-    if not p:
-        return None
+    return _flip(p) if p else None
+
+
+def _flip(p):
+    """Turn a zone read on the upside-down chart back into a buy zone."""
     p["top"], p["bottom"] = -p["bottom"], -p["top"]
     p["bos_level"], p["draw"] = -p["bos_level"], -p["draw"]
     p["range_high"], p["range_low"] = -p["range_low"], -p["range_high"]
     p["range_eq"] = -p["range_eq"]
     return p
+
+
+def _overlap(a, b):
+    inter = min(a["top"], b["top"]) - max(a["bottom"], b["bottom"])
+    return inter > 0.5 * min(a["top"] - a["bottom"], b["top"] - b["bottom"])
+
+
+def _sell_zones(d1, h4, h1, n=2):
+    """Every POI inside the last bearish break-of-structure leg, nearest to price first.
+
+    Varis (How To Choose The Right POI): you can't predict which POI price will
+    use - order block, fair value gap or another block. Watch each one for the
+    15-minute confirmation; if price runs straight through a zone, it's done and
+    the next zone up is the one to watch."""
+    main = _sell_poi(d1, h4, h1, n)
+    if not main:
+        return []
+    main["kind"] = "order block (extreme)"
+    zones = [main]
+    ev = [e for e in bos_events(h4, n) if e.dir == "down"]
+    e = ev[-1]
+    H, L, C = h4["high"].to_numpy(), h4["low"].to_numpy(), h4["close"].to_numpy()
+    seg = h4.iloc[e.swing_idx:e.i + 1]
+    leg_hi = int(seg["high"].idxmax())
+    leg_lo = leg_hi + int(L[leg_hi:].argmin())
+    a = main["atr_h4"]
+    sh, _ = pivots(h4, 1)
+    cands = []
+    # fair value gaps the drop left behind
+    for q, g_bot, g_top in bearish_fvgs(h4, leg_hi + 1, max(leg_lo - 1, leg_hi + 1)):
+        cands.append((q + 1, g_top, g_bot, "fair value gap", True))
+    # other blocks: the last up candle before each lower swing high inside the leg
+    for k in [k for k in sh if leg_hi < k < leg_lo]:
+        ob = last_bullish_candle(h4, k)
+        if ob <= leg_hi:
+            continue
+        has_gap = bool(bearish_fvgs(h4, ob, min(ob + 4, len(h4) - 2)))
+        cands.append((ob, float(max(H[ob], H[k])), float(L[ob]), "order block", has_gap))
+    for start, top, bottom, kind, gap in cands:
+        if top <= bottom:
+            continue
+        mid = (top + bottom) / 2
+        checks = {
+            "broke_structure": True,  # it sits inside the leg that broke structure
+            "left_fvg": gap,
+            "in_premium": bool(mid > main["range_eq"]),
+            "liquidity_in_front": bool([j for j in sh if j > start and H[j] < bottom]),
+        }
+        z = {**{k: main[k] for k in ("bos_level", "draw", "range_high", "range_low",
+                                      "range_eq", "atr_h4")},
+             "top": top, "bottom": bottom, "ob_time": str(h4["time"].iloc[start]),
+             "checks": checks, "valid": all(checks.values()),
+             "dead": bool((C[start + 1:] > top).any()), "tapped_before": False,
+             "extreme": False, "kind": kind}
+        if not any(_overlap(z, o) for o in zones):
+            zones.append(z)
+    zones.sort(key=lambda z: z["bottom"])  # lowest first = nearest for a sell pullback
+    return zones
+
+
+def find_pois(direction, d1, h4, h1=None, n=2):
+    """All the zones, nearest to price first, each with its own checks."""
+    if direction == "sell":
+        return _sell_zones(d1, h4, h1, n)
+    return [_flip(p) for p in _sell_zones(mirror(d1), mirror(h4),
+                                          mirror(h1) if h1 is not None else None, n)]
+
+
+def pick_zone(zones):
+    """The zone to watch now: the nearest valid one price hasn't broken.
+    Returns (zone, broken_count, next_zone)."""
+    good = [z for z in zones if z["valid"]]
+    broken = 0
+    for i, z in enumerate(good):
+        if z["dead"]:
+            broken += 1
+            continue
+        z["rank"], z["of"] = i + 1, len(good)
+        return z, broken, (good[i + 1] if i + 1 < len(good) else None)
+    return None, broken, None
 
 
 def check_manual_zone(direction, zone, h4):
