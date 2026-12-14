@@ -55,8 +55,88 @@
   "GBPCHF|buy|1.11100|1.10977|new_zone|",
   "USDJPY|buy|161.02800|160.74500|new_zone|",
   "XAUUSD|sell|3854.06000|3742.51000|new_zone|",
-  "NZDUSD|sell|0.54479|0.53968|new_zone|"
+  "NZDUSD|sell|0.54479|0.53968|new_zone|",
+  "BTCUSD|sell|55836.10200|55027.22200|new_zone|",
+  "US Tech 100|sell|27500.55000|27045.70000|new_zone|",
+  "Step Index 200|sell|11535.60000|11531.80000|new_zone|",
+  "USDCAD|buy|1.43061|1.43058|new_zone|",
+  "Germany 40|sell|25657.05000|25490.50000|approaching|",
+  "AUDUSD|sell|0.65657|0.65374|new_zone|",
+  "GBPCAD|sell|1.86613|1.86035|new_zone|",
+  "EURGBP|sell|0.83691|0.83672|new_zone|",
+  "NZDJPY|sell|87.71700|87.55300|new_zone|",
+  "USDCHF|buy|0.85685|0.85307|new_zone|",
+  "ETHUSD|sell|1596.55700|1534.17350|new_zone|"
  ],
  "tg_offset": 327129208,
- "unresolved_reported": true
+ "unresolved_reported": true,
+ "held": [],
+ "alert_log": [
+  {
+   "time": "2026-12-14T10:03+00:00",
+   "market": "BTCUSD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-14T10:03+00:00",
+   "market": "US Tech 100",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-14T10:03+00:00",
+   "market": "Step Index 200",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-14T10:04+00:00",
+   "market": "USDCAD",
+   "side": "buy",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-14T10:04+00:00",
+   "market": "Germany 40",
+   "side": "sell",
+   "alert": "approaching"
+  },
+  {
+   "time": "2026-12-14T10:04+00:00",
+   "market": "AUDUSD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-14T10:04+00:00",
+   "market": "GBPCAD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-14T10:04+00:00",
+   "market": "EURGBP",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-14T10:04+00:00",
+   "market": "NZDJPY",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-14T10:04+00:00",
+   "market": "USDCHF",
+   "side": "buy",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-14T10:04+00:00",
+   "market": "ETHUSD",
+   "side": "sell",
+   "alert": "new_zone"
+  }
+ ]
 }
