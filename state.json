@@ -74,7 +74,10 @@
   "USDJPY|buy|161.24100|160.96600|new_zone|",
   "GBPCAD|sell|1.86613|1.86035|approaching|",
   "GBPCHF|buy|1.11100|1.10977|approaching|",
-  "EURGBP|sell|0.83691|0.83672|approaching|"
+  "EURGBP|sell|0.83691|0.83672|approaching|",
+  "EURUSD|sell|1.08072|1.07926|new_zone|",
+  "USDCAD|buy|1.43463|1.43296|new_zone|",
+  "USDCHF|buy|0.86072|0.86042|new_zone|"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -193,6 +196,24 @@
    "market": "EURGBP",
    "side": "sell",
    "alert": "approaching"
+  },
+  {
+   "time": "2026-12-14T16:01+00:00",
+   "market": "EURUSD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-14T16:01+00:00",
+   "market": "USDCAD",
+   "side": "buy",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-14T16:01+00:00",
+   "market": "USDCHF",
+   "side": "buy",
+   "alert": "new_zone"
   }
  ]
 }
