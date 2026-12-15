@@ -1,7 +1,8 @@
 """Steps 4-9 on the 15-minute chart.
 
 4 mitigation        price returns into the POI
-5 liquidity sweep   a wick takes a 15m swing high, candle closes back below it
+5 liquidity sweep   a wick takes the 15m high made at the first mitigation of the
+                    zone (first mitigation liquidity), candle closes back below it
 6 sweep validated   price then takes out the low that fed the sweep
 7 failure to swing  pullback makes a lower high (fails to beat the sweep extreme)
 8 CISD              a body closes below the low the failed swing started from
@@ -55,6 +56,9 @@ def _sell_confirm(m: pd.DataFrame, zone_top: float, zone_bottom: float, atr_h4: 
     start = t0
     for _round in range(20):  # each round = one attempt at steps 5-9
         # ---- Step 5: liquidity sweep (any CHoCH/BOS before it is ignored as a trap)
+        # Varis, "first mitigation liquidity": the first touch of the zone is
+        # liquidity. The sweep that counts takes out the high made AT or AFTER
+        # price first came into the zone, not an old high from before it.
         sweep = None
         for j in range(start, N):
             if H[j] < zone_bottom - tol:
@@ -62,8 +66,8 @@ def _sell_confirm(m: pd.DataFrame, zone_top: float, zone_bottom: float, atr_h4: 
             for k in reversed(highs):
                 if k + n >= j:
                     continue
-                if k < t0 - lookback:
-                    break
+                if k < t0 - n:
+                    break  # formed before price reached the zone: not first-mitigation liquidity
                 if k + 1 < j and H[k + 1:j].max() > H[k]:
                     continue  # that high was already taken
                 if H[j] > H[k] and C[j] < H[k]:
