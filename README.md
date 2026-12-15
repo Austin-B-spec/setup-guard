@@ -26,9 +26,12 @@ It never places trades. It only watches and tells you.
 
 ## Every zone, every timeframe (Varis)
 
-- **Every zone:** the bot lists every POI inside the last break-of-structure leg
-  (the extreme order block, other order blocks, fair value gaps), nearest to price
-  first. It watches the nearest one for the confirmation. If price breaks through a
+- **Order blocks first:** a zone is an order block (the last opposite candle before the
+  move that broke structure). Its fair value gap joins the zone only when the gap is
+  small (no bigger than half the order block), so zones stay moderate. Fair value gaps
+  are zones on their own only when price moved impulsively with no swing structure.
+- **Every zone:** the bot lists every POI inside the last break-of-structure leg,
+  nearest to price first. It watches the nearest one for the confirmation. If price breaks through a
   zone with no confirmation, it moves on to the next zone and tells you.
 - **Timeframes:** Daily for direction, 4-hour for structure and zones, 1-hour to
   sharpen the zone, 15-minute for the confirmation.

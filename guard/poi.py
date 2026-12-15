@@ -64,6 +64,38 @@ def _refine_with_h1(h1: pd.DataFrame, ob_time, top: float, bottom: float):
     return r_bottom, r_top, win["time"].iloc[j]
 
 
+# Your trading book: the POI is the ORDER BLOCK (last up candle before the drop
+# that broke structure). Its fair value gap joins the zone only when the gap is
+# small - here, no bigger than half the order block - so zones stay moderate.
+FVG_MERGE_MAX = 0.5
+
+
+def _adjoining_fvg(h4, ob):
+    """The gap the impulse left right under a sell order block: (bottom, top) or None."""
+    H, L = h4["high"].to_numpy(), h4["low"].to_numpy()
+    q = ob + 1
+    if q + 1 < len(h4) and L[q - 1] > H[q + 1]:
+        return float(H[q + 1]), float(L[q - 1])
+    return None
+
+
+def _with_small_fvg(h4, ob, top, bottom):
+    """Add the order block's own gap to the zone only if it is small."""
+    gap = _adjoining_fvg(h4, ob)
+    if gap and gap[0] < bottom and (gap[1] - gap[0]) <= FVG_MERGE_MAX * (top - bottom):
+        return gap[0], True
+    return bottom, False
+
+
+def _impulsive(h4, start, end, n=2):
+    """Price ran from start to end with no swing structure in between
+    (no lower high on the way down): an impulsive move."""
+    if end - start < 3:
+        return False
+    sh, _ = pivots(h4, n)
+    return not [k for k in sh if start < k < end]
+
+
 def _sell_poi(d1, h4, h1, n=2):
     ev = [e for e in bos_events(h4, n) if e.dir == "down"]
     if not ev:
@@ -81,6 +113,7 @@ def _sell_poi(d1, h4, h1, n=2):
     refined = _refine_with_h1(h1, ob_time, top, bottom)
     if refined:
         bottom, top, ob_time = refined[0], max(refined[1], float(H[leg_hi])), refined[2]
+    bottom, merged = _with_small_fvg(h4, ob, top, bottom)
 
     # --- the 5 order block checks ---
     checks = {}
@@ -115,7 +148,7 @@ def _sell_poi(d1, h4, h1, n=2):
         # zone in the top quarter of the range = the "best possible price"
         "extreme": bool(mid >= rng_lo + 0.75 * (rng_hi - rng_lo)),
         "valid": all(checks.values()), "dead": dead,
-        "tapped_before": tapped_before, "atr_h4": a,
+        "tapped_before": tapped_before, "atr_h4": a, "fvg_merged": merged,
     }
 
 
@@ -161,16 +194,25 @@ def _sell_zones(d1, h4, h1, n=2):
     a = main["atr_h4"]
     sh, _ = pivots(h4, 1)
     cands = []
-    # fair value gaps the drop left behind
-    for q, g_bot, g_top in bearish_fvgs(h4, leg_hi + 1, max(leg_lo - 1, leg_hi + 1)):
-        cands.append((q + 1, g_top, g_bot, "fair value gap", True))
-    # other blocks: the last up candle before each lower swing high inside the leg
+    impulsive = _impulsive(h4, leg_hi, leg_lo)
+    if impulsive:
+        # no structure on the way down: price tends to come back to a fair value
+        # gap and carry on, so the gaps come first here (your trading book)
+        for q, g_bot, g_top in bearish_fvgs(h4, leg_hi + 1, max(leg_lo - 1, leg_hi + 1)):
+            cands.append((q + 1, g_top, g_bot, "fair value gap (impulsive move)", True))
+    # other order blocks: the last up candle before each lower high inside the leg,
+    # only if the drop from it broke structure (closed below the low before it)
     for k in [k for k in sh if leg_hi < k < leg_lo]:
         ob = last_bullish_candle(h4, k)
         if ob <= leg_hi:
             continue
+        prior_low = float(L[leg_hi + 1:k].min()) if k > leg_hi + 1 else float(L[leg_hi])
+        if not (C[k + 1:leg_lo + 1] < prior_low).any():
+            continue  # its drop never broke structure: not an order block
+        top, bottom = float(max(H[ob], H[k])), float(L[ob])
+        bottom, _merged = _with_small_fvg(h4, ob, top, bottom)
         has_gap = bool(bearish_fvgs(h4, ob, min(ob + 4, len(h4) - 2)))
-        cands.append((ob, float(max(H[ob], H[k])), float(L[ob]), "order block", has_gap))
+        cands.append((ob, top, bottom, "order block", has_gap))
     for start, top, bottom, kind, gap in cands:
         if top <= bottom:
             continue

@@ -604,3 +604,42 @@ def test_sweep_must_take_first_mitigation_high():
     assert c["step"] == 4            # in the zone, but grabbing an old high isn't the sweep
     c2 = confirm("sell", bars(SELL_PATH), ZONE)
     assert c2["step"] >= 8 and c2["swept_level"] == 103            # sweeps the first-mitigation high
+
+
+def _ob_frame(gap_top_of_next):
+    """Bar 1 is the order block (last up candle), bar 2 the impulsive drop."""
+    rows = [(101, 102, 100, 101), (100, 105, 99, 104), (104, 104.5, 89, 90),
+            (90, gap_top_of_next, 85, 86), (86, 87, 84, 85)]
+    return bars(rows)
+
+
+def test_small_fair_value_gap_joins_the_order_block():
+    from guard.poi import _with_small_fvg
+    df = _ob_frame(98.5)            # gap 98.5-99 = 0.5, order block 99-105 = 6
+    bottom, merged = _with_small_fvg(df, 1, 105.0, 99.0)
+    assert merged and bottom == 98.5
+
+
+def test_big_fair_value_gap_stays_out_of_the_zone():
+    from guard.poi import _with_small_fvg
+    df = _ob_frame(93.0)            # gap 93-99 = 6, as big as the order block
+    bottom, merged = _with_small_fvg(df, 1, 105.0, 99.0)
+    assert not merged and bottom == 99.0     # zone = order block only, kept moderate
+
+
+def test_fair_value_gap_zones_only_on_an_impulsive_move():
+    from guard.poi import _impulsive
+    straight = bars([(100 - 3 * i, 101 - 3 * i, 97 - 3 * i, 97.5 - 3 * i) for i in range(10)])
+    assert _impulsive(straight, 0, 9)                     # no lower high on the way down
+    bumpy = [(100, 101, 97, 98), (98, 99, 95, 96), (96, 97, 93, 94), (94, 95, 92, 93),
+             (93, 98, 92.5, 97), (97, 97.5, 94, 95), (95, 96, 91, 92), (92, 92.5, 88, 89),
+             (89, 90, 86, 87), (87, 88, 84, 85)]
+    assert not _impulsive(bars(bumpy), 0, 9)              # a lower high = structure
+
+
+def test_gold_zones_are_order_blocks_unless_impulsive():
+    from guard.poi import find_pois, _impulsive
+    zones = find_pois("sell", load("D1"), load("H4"))
+    kinds = {z["kind"] for z in zones}
+    assert "fair value gap" not in kinds                  # no plain gap zones any more
+    assert all(k.startswith("order block") or k.endswith("(impulsive move)") for k in kinds)
