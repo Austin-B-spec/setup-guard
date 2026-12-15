@@ -87,7 +87,10 @@
   "GBPJPY|sell|209.53400|209.35400|new_zone|",
   "USDJPY|buy|161.50200|161.33100|approaching|",
   "USDJPY|buy|161.50200|161.33100|new_zone|",
-  "BTCUSD|sell|49117.49900|48865.13100|new_zone|"
+  "BTCUSD|sell|49117.49900|48865.13100|new_zone|",
+  "BTCUSD|sell|49117.49900|48783.27500|new_zone|",
+  "XAGUSD|sell|43.54790|43.44900|approaching|",
+  "EURCAD|sell|1.55545|1.55291|new_zone|"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -282,6 +285,24 @@
   {
    "time": "2026-12-15T04:01+00:00",
    "market": "BTCUSD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-15T06:01+00:00",
+   "market": "BTCUSD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-15T06:01+00:00",
+   "market": "XAGUSD",
+   "side": "sell",
+   "alert": "approaching"
+  },
+  {
+   "time": "2026-12-15T06:01+00:00",
+   "market": "EURCAD",
    "side": "sell",
    "alert": "new_zone"
   }
