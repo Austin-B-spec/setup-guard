@@ -347,6 +347,12 @@ def message(r, kind, tz="Africa/Lagos"):
         check += [f"   • {prob}" for prob in v.get("problems", [])[:2]]
     # block 5: warnings, short
     notes = []
+    if p.get("swept_liquidity"):
+        notes.append("💪 Strong order block: it swept liquidity")
+    if p.get("watch_fvg") and step < 8:
+        g0, g1 = sorted(p["watch_fvg"])
+        notes.append(f"👀 Big fair value gap at {fmt(g0, ref)} - {fmt(g1, ref)}: watch for a reaction "
+                     f"there. Your entry zone stays the order block.")
     if p.get("secondary"):
         notes.append(f"ℹ️ No order block to watch, so this is a {p.get('kind', 'supply/demand zone')}")
     if p.get("broken_before"):
@@ -388,8 +394,13 @@ def _status_line(r):
     if step >= 9:
         return f"🟢 {r['name']} {side.upper()} · READY\nZone {zone}"
     icon = "🟠" if step >= 7 else "🟡" if step >= 4 else "⏳"
-    return (f"{icon} {r['name']} {side.upper()} · {rules_passed(step)} of {TOTAL} rules\n"
+    strong = " · 💪 swept liquidity" if p.get("swept_liquidity") else ""
+    line = (f"{icon} {r['name']} {side.upper()} · {rules_passed(step)} of {TOTAL} rules{strong}\n"
             f"Zone {zone} · next: {next_rule(step, side)}")
+    if p.get("watch_fvg"):
+        g0, g1 = sorted(p["watch_fvg"])
+        line += f"\nWatch the big gap {fmt(g0, ref)} - {fmt(g1, ref)} for a reaction"
+    return line
 
 
 def high_probability(r):
@@ -400,7 +411,7 @@ def watch_lists(results):
     """(high probability setups, worth watching) - both valid, live setups only."""
     live = [r for r in results if "conf" in r and r.get("valid") and r["status"] != "SKIP"
             and not r["poi"]["dead"]]
-    live.sort(key=lambda r: -r["conf"]["step"])
+    live.sort(key=lambda r: (-r["conf"]["step"], not r["poi"].get("swept_liquidity")))
     hp = [r for r in live if high_probability(r)]
     watch = [r for r in live if not high_probability(r) and r["conf"]["step"] >= 2]
     return hp, watch

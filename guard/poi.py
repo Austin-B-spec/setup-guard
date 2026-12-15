@@ -80,11 +80,28 @@ def _adjoining_fvg(h4, ob):
 
 
 def _with_small_fvg(h4, ob, top, bottom):
-    """Add the order block's own gap to the zone only if it is small."""
+    """Add the order block's own gap to the zone only if it is small.
+    Returns (bottom, merged, big_gap): a big gap stays out of the zone and comes
+    back as (bottom, top) to watch for a reaction - price rarely fills it all the
+    way down to the order block."""
     gap = _adjoining_fvg(h4, ob)
     if gap and gap[0] < bottom and (gap[1] - gap[0]) <= FVG_MERGE_MAX * (top - bottom):
-        return gap[0], True
-    return bottom, False
+        return gap[0], True, None
+    return bottom, False, gap
+
+
+# a zone is an order block INSIDE premium/discount, never the whole half:
+# no taller than a third of the true trading range
+MAX_ZONE_OF_RANGE = 1 / 3
+
+
+def _swept_liquidity(h4, i, start, n=1):
+    """Did the high at bar i take out the last swing high before it (from start on)?
+    An order block that swept liquidity is a stronger one."""
+    H = h4["high"].to_numpy()
+    sh, _ = pivots(h4, n)
+    prior = [j for j in sh if start <= j < i - n]
+    return bool(prior) and bool(H[i] > H[prior[-1]])
 
 
 def _impulsive(h4, start, end, n=2):
@@ -140,7 +157,7 @@ def _sell_poi(d1, h4, h1, n=2):
     refined = _refine_with_h1(h1, ob_time, top, bottom)
     if refined:
         bottom, top, ob_time = refined[0], max(refined[1], float(H[leg_hi])), refined[2]
-    bottom, merged = _with_small_fvg(h4, ob, top, bottom)
+    bottom, merged, big_gap = _with_small_fvg(h4, ob, top, bottom)
 
     # --- the 5 order block checks ---
     checks = {}
@@ -157,7 +174,8 @@ def _sell_poi(d1, h4, h1, n=2):
     rng_lo = float(L[leg_hi:].min())
     eq = (rng_hi + rng_lo) / 2
     mid = (top + bottom) / 2
-    checks["in_premium"] = bool(mid > eq)
+    checks["in_premium"] = bool(bottom > eq)  # the whole zone sits in premium
+    checks["moderate_size"] = bool(top - bottom <= MAX_ZONE_OF_RANGE * (rng_hi - rng_lo))
     # liquidity in front: a swing high (or equal highs) below the zone, formed after it
     sh, _ = pivots(h4, 1)
     checks["liquidity_in_front"] = bool([k for k in sh if k > leg_hi + 1 and H[k] < bottom])
@@ -176,6 +194,7 @@ def _sell_poi(d1, h4, h1, n=2):
         "extreme": bool(mid >= rng_lo + 0.75 * (rng_hi - rng_lo)),
         "valid": all(checks.values()), "dead": dead,
         "tapped_before": tapped_before, "atr_h4": a, "fvg_merged": merged,
+        "watch_fvg": big_gap, "swept_liquidity": _swept_liquidity(h4, leg_hi, max(leg_hi - 40, 0)),
     }
 
 
@@ -192,6 +211,9 @@ def _flip(p):
     p["bos_level"], p["draw"] = -p["bos_level"], -p["draw"]
     p["range_high"], p["range_low"] = -p["range_low"], -p["range_high"]
     p["range_eq"] = -p["range_eq"]
+    if p.get("watch_fvg"):
+        b, t = p["watch_fvg"]
+        p["watch_fvg"] = (-t, -b)
     return p
 
 
@@ -226,7 +248,8 @@ def _sell_zones(d1, h4, h1, n=2):
         # no structure on the way down: price tends to come back to a fair value
         # gap and carry on, so the gaps come first here (your trading book)
         for q, g_bot, g_top in bearish_fvgs(h4, leg_hi + 1, max(leg_lo - 1, leg_hi + 1)):
-            cands.append((q + 1, g_top, g_bot, "fair value gap (impulsive move)", True))
+            cands.append(dict(start=q + 1, top=g_top, bottom=g_bot,
+                              kind="fair value gap (impulsive move)", gap=True))
     # other order blocks: the last up candle before each lower high inside the leg,
     # only if the drop from it broke structure (closed below the low before it)
     for k in [k for k in sh if leg_hi < k < leg_lo]:
@@ -237,20 +260,23 @@ def _sell_zones(d1, h4, h1, n=2):
         if not (C[k + 1:leg_lo + 1] < prior_low).any():
             continue  # its drop never broke structure: not an order block
         top, bottom = float(max(H[ob], H[k])), float(L[ob])
-        bottom, _merged = _with_small_fvg(h4, ob, top, bottom)
+        bottom, _merged, big_gap = _with_small_fvg(h4, ob, top, bottom)
         has_gap = bool(bearish_fvgs(h4, ob, min(ob + 4, len(h4) - 2)))
-        cands.append((ob, top, bottom, "order block", has_gap))
+        cands.append(dict(start=ob, top=top, bottom=bottom, kind="order block", gap=has_gap,
+                          watch_fvg=big_gap, swept=_swept_liquidity(h4, k, leg_hi)))
     # supply zones: a second kind of POI, used only when no order block works
     for start, top, bottom in _supply_zones(h4, max(leg_hi - 3, 0), leg_lo, a):
-        cands.append((start, top, bottom, "supply zone", True))
-    for start, top, bottom, kind, gap in cands:
+        cands.append(dict(start=start, top=top, bottom=bottom, kind="supply zone", gap=True))
+    for cd in cands:
+        start, top, bottom, kind, gap = cd["start"], cd["top"], cd["bottom"], cd["kind"], cd["gap"]
         if top <= bottom:
             continue
-        mid = (top + bottom) / 2
         checks = {
             "broke_structure": True,  # it sits inside the leg that broke structure
             "left_fvg": gap,
-            "in_premium": bool(mid > main["range_eq"]),
+            "in_premium": bool(bottom > main["range_eq"]),
+            "moderate_size": bool(top - bottom <= MAX_ZONE_OF_RANGE *
+                                  (main["range_high"] - main["range_low"])),
             "liquidity_in_front": bool([j for j in sh if j > start and H[j] < bottom]),
         }
         z = {**{k: main[k] for k in ("bos_level", "draw", "range_high", "range_low",
@@ -258,7 +284,8 @@ def _sell_zones(d1, h4, h1, n=2):
              "top": top, "bottom": bottom, "ob_time": str(h4["time"].iloc[start]),
              "checks": checks, "valid": all(checks.values()),
              "dead": bool((C[start + 1:] > top).any()), "tapped_before": False,
-             "extreme": False, "kind": kind, "secondary": kind == "supply zone"}
+             "extreme": False, "kind": kind, "secondary": kind == "supply zone",
+             "watch_fvg": cd.get("watch_fvg"), "swept_liquidity": bool(cd.get("swept"))}
         if not any(_overlap(z, o) for o in zones):
             zones.append(z)
     zones.sort(key=lambda z: z["bottom"])  # lowest first = nearest for a sell pullback

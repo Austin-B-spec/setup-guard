@@ -621,15 +621,16 @@ def _ob_frame(gap_top_of_next):
 def test_small_fair_value_gap_joins_the_order_block():
     from guard.poi import _with_small_fvg
     df = _ob_frame(98.5)            # gap 98.5-99 = 0.5, order block 99-105 = 6
-    bottom, merged = _with_small_fvg(df, 1, 105.0, 99.0)
-    assert merged and bottom == 98.5
+    bottom, merged, big = _with_small_fvg(df, 1, 105.0, 99.0)
+    assert merged and bottom == 98.5 and big is None
 
 
 def test_big_fair_value_gap_stays_out_of_the_zone():
     from guard.poi import _with_small_fvg
     df = _ob_frame(93.0)            # gap 93-99 = 6, as big as the order block
-    bottom, merged = _with_small_fvg(df, 1, 105.0, 99.0)
+    bottom, merged, big = _with_small_fvg(df, 1, 105.0, 99.0)
     assert not merged and bottom == 99.0     # zone = order block only, kept moderate
+    assert big == (93.0, 99.0)               # the big gap is kept to watch for a reaction
 
 
 def test_fair_value_gap_zones_only_on_an_impulsive_move():
@@ -704,3 +705,34 @@ def test_chart_shows_entry_and_stop_only_after_cisd(tmp_path, monkeypatch):
     r["conf"] = {"step": 8, "notes": []}
     markup.draw(r, str(tmp_path / "b.png"))
     assert any(t.startswith("Entry") for t in drawn) and any(t.startswith("SL") for t in drawn)
+
+
+def test_zone_is_an_order_block_inside_premium_never_the_whole_half():
+    from guard.poi import find_pois, MAX_ZONE_OF_RANGE
+    for z in find_pois("sell", load("D1"), load("H4")):
+        assert "moderate_size" in z["checks"]
+        if z["valid"]:
+            assert z["bottom"] > z["range_eq"]                                  # all of it in premium
+            assert z["top"] - z["bottom"] <= MAX_ZONE_OF_RANGE * (z["range_high"] - z["range_low"])
+
+
+def test_order_block_that_swept_liquidity_is_stronger():
+    from guard.poi import _swept_liquidity
+    rows = [(10, 11, 9, 10.5), (10.5, 12, 10, 11), (11, 11.5, 10, 10.2), (10.2, 10.8, 9.8, 10.0),
+            (10.0, 12.5, 9.9, 11.8), (11.8, 12.0, 10.5, 10.6), (10.6, 10.9, 9.0, 9.2)]
+    df = bars(rows)
+    assert _swept_liquidity(df, 4, 0)            # bar 4 took out the earlier 12.0 high
+    assert not _swept_liquidity(bars([r if i != 4 else (10.0, 11.5, 9.9, 11.0) for i, r in enumerate(rows)]), 4, 0)
+
+
+def test_alert_shows_strength_and_big_gap_to_watch():
+    from guard import main
+    r = {"name": "XAUUSD", "direction": "sell", "price": 3600.0, "valid": True,
+         "trend": {"bias": "down", "tf": "D1", "zone_tf": "H4", "aligned": True, "trend": "down"},
+         "poi": {"top": 3690.0, "bottom": 3650.0, "kind": "order block", "checks": {},
+                 "swept_liquidity": True, "watch_fvg": (3600.0, 3650.0),
+                 "draw": 3420.0, "bos_level": 3500.0, "atr_h4": 20.0},
+         "conf": {"step": 4, "notes": []}}
+    full, _ = main.message(r, "in_zone")
+    assert "Strong order block" in full
+    assert "Big fair value gap at 3,600.00 - 3,650.00" in full and "stays the order block" in full
