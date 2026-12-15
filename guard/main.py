@@ -281,145 +281,175 @@ def message(r, kind, tz="Africa/Lagos"):
         return full, "\n".join(lines[:2])
 
     if kind in ("ready", "entry_hit"):
-        title = (f"{head} {r['name']} {side.upper()} - READY, all 9 rules passed"
+        title = (f"{head} {r['name']} {side.upper()} · READY, all 9 rules passed"
                  if kind == "ready" else
-                 f"{head} {r['name']} {side.upper()} - price is at your entry now")
+                 f"{head} {r['name']} {side.upper()} · price is at your entry now")
     elif kind == "new_zone":
-        title = f"{head} {r['name']} {side.upper()} - new zone found, waiting for price to come to it"
+        title = f"{head} {r['name']} {side.upper()} · new zone, waiting for price"
     else:
-        title = f"{head} {r['name']} {side.upper()} - {passed} of {TOTAL} rules passed"
+        title = f"{head} {r['name']} {side.upper()} · {passed} of {TOTAL} rules passed"
 
-    lines = [title]
-    if step < 9:
-        lines.append(f"Waiting for: {next_rule(step, side)}")
-    lines.append(f"📍 POI zone (price must come here first): {zone} | Price now: {fmt(ref)}")
-    tfname = {"H4": "4-hour", "H6": "6-hour", "H8": "8-hour"}
+    tfname = {"H4": "4H", "H6": "6H", "H8": "8H"}
+    # block 1: what it is
+    top = [title]
+    if t.get("trend"):
+        top.append("✅ High probability" if t.get("aligned") else
+                   f"⚠️ Low probability (structure {t.get('structure')}, trend {t['trend']})")
+    # block 2: the zone and what to wait for
+    kind_name = p.get("kind", "zone").replace("order block (extreme)", "extreme order block")
+    where = [f"📍 POI zone: {zone} · {kind_name} · {tfname.get(t.get('zone_tf'), '4H')}",
+             f"Price now: {fmt(ref)}"]
     if p.get("of"):
-        lines.append(f"Zone {p['rank']} of {p['of']} ({p.get('kind', 'zone')}) on the "
-                     f"{tfname.get(t.get('zone_tf'), '4-hour')} chart")
-    if p.get("broken_before"):
-        n = p["broken_before"]
-        lines.append(f"Price broke through {n} nearer zone{'s' if n > 1 else ''} with no confirmation, "
-                     f"so the bot moved on to this one")
-    if t.get("zone_tf") in ("H6", "H8"):
-        lines.append(f"The 4-hour had no clear structure, so this comes from the {tfname[t['zone_tf']]}")
-    if p.get("next_zone") and step < 9:
-        nz = p["next_zone"]
-        lines.append(f"If this zone breaks with no confirmation, next zone: "
-                     f"{fmt(nz['bottom'], ref)} - {fmt(nz['top'], ref)}")
-    if (r.get("conf") or {}).get("tf") == "M30":
-        lines.append("The sweep showed on the 30-minute chart")
+        nz = p.get("next_zone")
+        extra = (f" · next zone: {fmt(nz['bottom'], ref)} - {fmt(nz['top'], ref)}"
+                 if nz and step < 9 else "")
+        where.append(f"Zone {p['rank']} of {p['of']}{extra}")
     if step < 9:
+        where.append(f"Next: {next_rule(step, side)}")
+    # block 3: the trade - only after sweep, failure to swing and CISD
+    trade = []
+    pl = r.get("plan")
+    if pl and kind in ("ready", "entry_hit"):
+        b = c["entry_block"]
+        trade = [f"Entry: {fmt(pl['entry'], ref)} (block {fmt(b['bottom'], ref)} - {fmt(b['top'], ref)})",
+                 f"Stop loss: {fmt(pl['stop'], ref)} (tighter {fmt(pl['stop_tight'], ref)})",
+                 f"Take profit (exit): {fmt(pl['tp'], ref)}",
+                 f"Draw on liquidity: {fmt(pl['t2'], ref)}",
+                 f"Reward: 1:{pl['rr_tp']} (1:{pl['rr2']} to the draw)",
+                 f"Cancel if a candle body closes past {fmt(pl['invalidation'], ref)}"]
+        if pl.get("weak"):
+            trade.append(f"⚠️ Reward under your 1:{pl.get('min_rr', 3)} minimum, skip it")
+        ll = lot_line(r, pl["entry"], pl["stop"])
+        if ll:
+            trade.append(ll)
+    elif step >= 8:
         h4 = (r.get("frames") or {}).get("H4")
         spread = ((r.get("spec") or {}).get("spread")) or 0
         pv = planned_levels(r["direction"], p, h4, spread)
         if pv:
-            stop_where = "above" if side == "sell" else "below"
-            lines += [f"Entry zone: {zone} (exact entry comes after the 15-min confirmation)",
-                      f"Stop loss: {fmt(pv['stop'], ref)} (just {stop_where} the zone, planned)"]
+            trade = [f"Entry zone: {zone} (exact entry once the entry block forms)",
+                     f"Stop loss: {fmt(pv['stop'], ref)} (planned)"]
             if pv["tp"] is not None:
-                lines.append(f"Take profit (exit): {fmt(pv['tp'], ref)} "
-                             f"(last level before the draw on liquidity, planned)")
+                trade.append(f"Take profit (exit): {fmt(pv['tp'], ref)} (planned)")
             if pv["draw"] is not None:
-                lines.append(f"Draw on liquidity: {fmt(pv['draw'], ref)}")
+                trade.append(f"Draw on liquidity: {fmt(pv['draw'], ref)}")
             if pv["rr_tp"]:
-                lines.append(f"Reward: about 1:{pv['rr_tp']} (planned)")
+                trade.append(f"Reward: about 1:{pv['rr_tp']} (planned)")
             ll = lot_line(r, pv["entry_low"] / 2 + pv["entry_high"] / 2, pv["stop"], planned=True)
             if ll:
-                lines.append(ll)
-    lines.append(f"Trend: {t.get('bias') or '?'}"
-                 f" on the {'daily' if t.get('tf') == 'D1' else '4-hour' if t.get('tf') == 'H4' else t.get('tf')} chart")
-    if p.get("tapped_before"):
-        lines.append("⚠️ Price already used this zone once, so it's weaker")
-    if t.get("choch_against"):
-        lines.append("⚠️ One break against the trend on the big chart - could be a trap or a turn")
-    if t.get("trend"):
-        if t.get("aligned"):
-            lines.append(f"✅ High probability: trend and structure both point {t['trend']}")
-        else:
-            lines.append(f"⚠️ Low probability: structure is {t.get('structure')} but the trend is "
-                         f"{t['trend']} (Varis still trades these, but they lose more often)")
-    if p.get("range_high") is not None:
-        side_half = "premium (top half)" if side == "sell" else "discount (bottom half)"
-        star = " - at the extreme, best price" if p.get("extreme") else ""
-        lines.append(f"Trading range: {fmt(p['range_low'], ref)} - {fmt(p['range_high'], ref)}, "
-                     f"zone is in the {side_half}{star}")
+                trade.append(ll)
+    # block 4: chart check
+    check = []
     v = r.get("vision")
     if v:
         icon = {"take": "👁✅", "wait": "👁⏳", "skip": "👁⛔"}[v["verdict"]]
-        lines.append(f"{icon} Chart check ({v.get('by', 'AI')} looked at the charts): "
-                     f"{v['verdict'].upper()} - {v['summary']}")
-        for prob in v.get("problems", [])[:3]:
-            lines.append(f"   • {prob}")
+        check.append(f"{icon} Chart check: {v['verdict'].upper()} - {v['summary']}")
+        check += [f"   • {prob}" for prob in v.get("problems", [])[:2]]
+    # block 5: warnings, short
+    notes = []
+    if p.get("swept_liquidity"):
+        notes.append("💪 Strong order block: it swept liquidity")
+    if p.get("watch_fvg") and step < 8:
+        g0, g1 = sorted(p["watch_fvg"])
+        notes.append(f"👀 Big fair value gap at {fmt(g0, ref)} - {fmt(g1, ref)}: watch for a reaction "
+                     f"there. Your entry zone stays the order block.")
+    if p.get("secondary"):
+        notes.append(f"ℹ️ No order block to watch, so this is a {p.get('kind', 'supply/demand zone')}")
+    if p.get("broken_before"):
+        k = p["broken_before"]
+        notes.append(f"ℹ️ Price broke through {k} nearer zone{'s' if k > 1 else ''} with no confirmation")
+    if t.get("zone_tf") in ("H6", "H8"):
+        notes.append(f"ℹ️ The 4H had no clear structure, so this zone is from the {tfname[t['zone_tf']]}")
+    if (r.get("conf") or {}).get("tf") == "M30":
+        notes.append("ℹ️ The sweep showed on the 30-minute chart")
+    if p.get("tapped_before"):
+        notes.append("⚠️ Price already used this zone once, so it's weaker")
+    if t.get("choch_against"):
+        notes.append("⚠️ One break against the trend on the big chart: could be a trap")
+    # block 6: background in one or two lines
+    bg = []
+    tline = f"Trend: {t.get('bias') or '?'} ({'daily' if t.get('tf') == 'D1' else t.get('tf') or '?'})"
+    if p.get("range_high") is not None:
+        half = "premium" if side == "sell" else "discount"
+        tline += (f" · Trading range: {fmt(p['range_low'], ref)} - {fmt(p['range_high'], ref)}, "
+                  f"zone in the {half}{' (extreme)' if p.get('extreme') else ''}")
+    bg.append(tline)
     if t.get("source"):
-        lines.append(f"Prices from {t['source']}")
+        bg.append(f"Prices from {t['source']}")
 
-    pl = r.get("plan")
-    if pl and kind in ("ready", "entry_hit"):
-        b = c["entry_block"]
-        lines += ["",
-                  f"Entry: {fmt(pl['entry'], ref)}",
-                  f"Entry zone: {fmt(b['bottom'], ref)} - {fmt(b['top'], ref)} (the 15-min entry block)",
-                  f"Stop loss: {fmt(pl['stop'], ref)} (tighter option {fmt(pl['stop_tight'], ref)})",
-                  f"Take profit (exit): {fmt(pl['tp'], ref)} (last level before the draw on liquidity)",
-                  f"Draw on liquidity: {fmt(pl['t2'], ref)}",
-                  f"Reward: 1:{pl['rr_tp']} (1:{pl['rr2']} if you hold to the draw)",
-                  f"Cancel if a 15-min candle body closes beyond {fmt(pl['invalidation'], ref)}"]
-        if pl.get("weak"):
-            lines.append(f"⚠️ Reward is under {pl.get('min_rr', 3)}x the risk - under your minimum, skip it")
-        ll = lot_line(r, pl["entry"], pl["stop"])
-        if ll:
-            lines.append(ll)
-
-    full = "\n".join(lines + [DISCLAIMER])
-    short = "\n".join(lines[:3])
+    blocks = [top, where, trade, check, notes, bg, [DISCLAIMER]]
+    full = "\n\n".join("\n".join(x) for x in blocks if x)
+    short = "\n".join(top[:1] + where[:2] + (trade[:3] if trade else where[2:3]))
     return full, short
 
 
 def _status_line(r):
+    """Two short lines for one market."""
     side = _side(r)
     ref = r["price"]
     p, step = r["poi"], r["conf"]["step"]
     zone = f"{fmt(p['bottom'], ref)} - {fmt(p['top'], ref)}"
-    if r["status"] == "SKIP":
-        why = r.get("reason") or "doesn't pass the rules"
-        return f"⛔ {r['name']} {side.upper()}: skip - {why}"
-    passed = rules_passed(step)
     if step >= 10:
-        return f"🔵 {r['name']} {side.upper()}: READY, price is at the entry now (zone {zone})"
+        return f"🔵 {r['name']} {side.upper()} · at the entry now\nZone {zone}"
     if step >= 9:
-        return f"🟢 {r['name']} {side.upper()}: READY, all 9 rules passed (zone {zone})"
+        return f"🟢 {r['name']} {side.upper()} · READY\nZone {zone}"
     icon = "🟠" if step >= 7 else "🟡" if step >= 4 else "⏳"
-    return (f"{icon} {r['name']} {side.upper()}: {passed} of {TOTAL} rules passed\n"
-            f"    Waiting for: {next_rule(step, side)}\n"
-            f"    Zone {zone} | price now {fmt(ref)}")
+    strong = " · 💪 swept liquidity" if p.get("swept_liquidity") else ""
+    line = (f"{icon} {r['name']} {side.upper()} · {rules_passed(step)} of {TOTAL} rules{strong}\n"
+            f"Zone {zone} · next: {next_rule(step, side)}")
+    if p.get("watch_fvg"):
+        g0, g1 = sorted(p["watch_fvg"])
+        line += f"\nWatch the big gap {fmt(g0, ref)} - {fmt(g1, ref)} for a reaction"
+    return line
+
+
+def high_probability(r):
+    return bool(r["trend"].get("aligned"))
+
+
+def watch_lists(results):
+    """(high probability setups, worth watching) - both valid, live setups only."""
+    live = [r for r in results if "conf" in r and r.get("valid") and r["status"] != "SKIP"
+            and not r["poi"]["dead"]]
+    live.sort(key=lambda r: (-r["conf"]["step"], not r["poi"].get("swept_liquidity")))
+    hp = [r for r in live if high_probability(r)]
+    watch = [r for r in live if not high_probability(r) and r["conf"]["step"] >= 2]
+    return hp, watch
 
 
 def summary(results, unresolved, tz="Africa/Lagos"):
-    with_setup = [r for r in results if "conf" in r]
-    order = lambda r: (0 if r["status"] != "SKIP" else 1, -r["conf"]["step"])
-    active = sorted([r for r in with_setup if r["status"] != "SKIP"], key=order)
-    skipped = [r for r in with_setup if r["status"] == "SKIP"]
+    hp, watch = watch_lists(results)
     closed_mk = [r["name"] for r in results if r.get("status") == "market closed"]
-    no_setup = [r for r in results if "conf" not in r and r.get("status") != "market closed"]
-
-    out = [f"📊 Setup Guard - {now_local(tz)}", ""]
-    if active:
-        out.append("WATCHING (best first):")
-        out += [_status_line(r) for r in active]
-    else:
-        out.append("No setups in progress right now.")
-    if skipped:
-        out += ["", "SKIPPED:"] + [_status_line(r) for r in skipped]
-    if no_setup:
-        out += ["", "NO SETUP: " + ", ".join(
-            r["name"] + (f" ({r['reason']})" if r.get("reason") else "") for r in no_setup)]
+    out = [f"📊 Setup Guard · {now_local(tz)}"]
+    out.append("✅ HIGH PROBABILITY\n\n" + ("\n\n".join(_status_line(r) for r in hp)
+                                          if hp else "None right now."))
+    if watch:
+        out.append("👀 WORTH WATCHING (not ready yet)\n\n" + "\n\n".join(_status_line(r) for r in watch[:8]))
+    others = len({r["name"] for r in results}) - len({r["name"] for r in hp + watch}) - len(closed_mk)
+    tail = []
+    if others > 0:
+        tail.append(f"{others} other market{'s' if others != 1 else ''}: nothing worth your time.")
     if closed_mk:
-        out += ["", f"😴 Closed right now ({len(closed_mk)}): " + ", ".join(closed_mk)]
+        tail.append(f"😴 Closed: {', '.join(closed_mk)}")
     if unresolved:
-        out += ["", "Not watched (not on Deriv's free feed): " + ", ".join(unresolved)]
-    out += ["", DISCLAIMER]
-    return "\n".join(out)
+        tail.append("Not watched: " + ", ".join(unresolved))
+    if tail:
+        out.append("\n".join(tail))
+    out.append(DISCLAIMER)
+    return "\n\n".join(out)
+
+
+def watch_digest(results):
+    """The short 'worth watching' message: pairs with a valid zone that aren't
+    high probability or ready yet. Returns (text, signature) or (None, '')."""
+    _, watch = watch_lists(results)
+    watch = [r for r in watch if r["conf"]["step"] < 9][:8]
+    if not watch:
+        return None, ""
+    sig = "|".join(sorted(f"{r['name']}:{r['direction']}:{r['conf']['step']}" for r in watch))
+    text = ("👀 Worth watching (not ready yet)\n\n" + "\n\n".join(_status_line(r) for r in watch)
+            + "\n\nThese aren't high probability yet. No alert comes for them unless that changes.")
+    return text, sig
 
 
 async def run(test=False):
@@ -493,6 +523,8 @@ async def run(test=False):
                     sent.add(f"{key}|invalidated"); sent_list.append(f"{key}|invalidated")
             continue
         kind = alert_for(r)
+        if cfg.get("alerts_high_probability_only", True) and not high_probability(r):
+            continue  # only high probability setups get their own alert
         visit = r["conf"].get("t0", "")
         tag = f"{key}|{kind}|{visit}"
         if not kind or tag in sent or not cfg["alerts"].get(kind):
@@ -525,6 +557,15 @@ async def run(test=False):
             journal.log_alert(state, r["name"], r["direction"], kind)
             if kind in ("ready", "entry_hit"):
                 journal.add_trade(state, r)
+
+    # one short 'worth watching' list, when it changes (at most every 2 hours)
+    if cfg.get("worth_watching", True):
+        text, sig = watch_digest(results)
+        last = pd.Timestamp(state.get("watch_at") or "2000-01-01", tz="UTC")
+        if text and sig != state.get("watch_sig") and \
+                pd.Timestamp.now(tz="UTC") - last >= pd.Timedelta(hours=2):
+            if out.send(text):
+                state["watch_sig"], state["watch_at"] = sig, str(pd.Timestamp.now(tz="UTC"))
 
     # weekly journal summary (Sunday evening), or any time you send "journal"
     week = journal.week_id(tz)

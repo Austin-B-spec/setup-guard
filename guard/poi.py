@@ -64,6 +64,82 @@ def _refine_with_h1(h1: pd.DataFrame, ob_time, top: float, bottom: float):
     return r_bottom, r_top, win["time"].iloc[j]
 
 
+# Your trading book: the POI is the ORDER BLOCK (last up candle before the drop
+# that broke structure). Its fair value gap joins the zone only when the gap is
+# small - here, no bigger than half the order block - so zones stay moderate.
+FVG_MERGE_MAX = 0.5
+
+
+def _adjoining_fvg(h4, ob):
+    """The gap the impulse left right under a sell order block: (bottom, top) or None."""
+    H, L = h4["high"].to_numpy(), h4["low"].to_numpy()
+    q = ob + 1
+    if q + 1 < len(h4) and L[q - 1] > H[q + 1]:
+        return float(H[q + 1]), float(L[q - 1])
+    return None
+
+
+def _with_small_fvg(h4, ob, top, bottom):
+    """Add the order block's own gap to the zone only if it is small.
+    Returns (bottom, merged, big_gap): a big gap stays out of the zone and comes
+    back as (bottom, top) to watch for a reaction - price rarely fills it all the
+    way down to the order block."""
+    gap = _adjoining_fvg(h4, ob)
+    if gap and gap[0] < bottom and (gap[1] - gap[0]) <= FVG_MERGE_MAX * (top - bottom):
+        return gap[0], True, None
+    return bottom, False, gap
+
+
+# a zone is an order block INSIDE premium/discount, never the whole half:
+# no taller than a third of the true trading range
+MAX_ZONE_OF_RANGE = 1 / 3
+
+
+def _swept_liquidity(h4, i, start, n=1):
+    """Did the high at bar i take out the last swing high before it (from start on)?
+    An order block that swept liquidity is a stronger one."""
+    H = h4["high"].to_numpy()
+    sh, _ = pivots(h4, n)
+    prior = [j for j in sh if start <= j < i - n]
+    return bool(prior) and bool(H[i] > H[prior[-1]])
+
+
+def _impulsive(h4, start, end, n=2):
+    """Price ran from start to end with no swing structure in between
+    (no lower high on the way down): an impulsive move."""
+    if end - start < 3:
+        return False
+    sh, _ = pivots(h4, n)
+    return not [k for k in sh if start < k < end]
+
+
+def _supply_zones(h4, leg_hi, leg_lo, a):
+    """Supply zones (demand, for buys): a base of 1-3 small-bodied candles right
+    before a strong drop that closes below the base. Secondary to order blocks,
+    and kept moderate (no taller than 1.5 x the 4-hour ATR)."""
+    O, H, L, C = (h4[c].to_numpy() for c in ("open", "high", "low", "close"))
+    body = abs(C - O)
+    rng = (H - L).clip(min=1e-9)
+    avg_body = float(body[max(0, leg_hi - 20):leg_lo + 1].mean() or 1e-9)
+    out = []
+    for d in range(max(leg_hi, 1), leg_lo + 1):
+        if not (C[d] < O[d] and body[d] >= 1.5 * avg_body):
+            continue  # not a strong drop candle
+        base = []
+        for j in range(d - 1, max(d - 4, -1), -1):
+            if body[j] <= 0.5 * rng[j]:
+                base.append(j)
+            else:
+                break
+        if not base:
+            continue
+        top, bottom = float(H[base].max()), float(L[base].min())
+        if C[d] >= bottom or top - bottom > 1.5 * a or top - bottom <= 0:
+            continue
+        out.append((min(base), top, bottom))
+    return out
+
+
 def _sell_poi(d1, h4, h1, n=2):
     ev = [e for e in bos_events(h4, n) if e.dir == "down"]
     if not ev:
@@ -81,6 +157,7 @@ def _sell_poi(d1, h4, h1, n=2):
     refined = _refine_with_h1(h1, ob_time, top, bottom)
     if refined:
         bottom, top, ob_time = refined[0], max(refined[1], float(H[leg_hi])), refined[2]
+    bottom, merged, big_gap = _with_small_fvg(h4, ob, top, bottom)
 
     # --- the 5 order block checks ---
     checks = {}
@@ -97,7 +174,8 @@ def _sell_poi(d1, h4, h1, n=2):
     rng_lo = float(L[leg_hi:].min())
     eq = (rng_hi + rng_lo) / 2
     mid = (top + bottom) / 2
-    checks["in_premium"] = bool(mid > eq)
+    checks["in_premium"] = bool(bottom > eq)  # the whole zone sits in premium
+    checks["moderate_size"] = bool(top - bottom <= MAX_ZONE_OF_RANGE * (rng_hi - rng_lo))
     # liquidity in front: a swing high (or equal highs) below the zone, formed after it
     sh, _ = pivots(h4, 1)
     checks["liquidity_in_front"] = bool([k for k in sh if k > leg_hi + 1 and H[k] < bottom])
@@ -115,7 +193,8 @@ def _sell_poi(d1, h4, h1, n=2):
         # zone in the top quarter of the range = the "best possible price"
         "extreme": bool(mid >= rng_lo + 0.75 * (rng_hi - rng_lo)),
         "valid": all(checks.values()), "dead": dead,
-        "tapped_before": tapped_before, "atr_h4": a,
+        "tapped_before": tapped_before, "atr_h4": a, "fvg_merged": merged,
+        "watch_fvg": big_gap, "swept_liquidity": _swept_liquidity(h4, leg_hi, max(leg_hi - 40, 0)),
     }
 
 
@@ -132,6 +211,9 @@ def _flip(p):
     p["bos_level"], p["draw"] = -p["bos_level"], -p["draw"]
     p["range_high"], p["range_low"] = -p["range_low"], -p["range_high"]
     p["range_eq"] = -p["range_eq"]
+    if p.get("watch_fvg"):
+        b, t = p["watch_fvg"]
+        p["watch_fvg"] = (-t, -b)
     return p
 
 
@@ -161,24 +243,40 @@ def _sell_zones(d1, h4, h1, n=2):
     a = main["atr_h4"]
     sh, _ = pivots(h4, 1)
     cands = []
-    # fair value gaps the drop left behind
-    for q, g_bot, g_top in bearish_fvgs(h4, leg_hi + 1, max(leg_lo - 1, leg_hi + 1)):
-        cands.append((q + 1, g_top, g_bot, "fair value gap", True))
-    # other blocks: the last up candle before each lower swing high inside the leg
+    impulsive = _impulsive(h4, leg_hi, leg_lo)
+    if impulsive:
+        # no structure on the way down: price tends to come back to a fair value
+        # gap and carry on, so the gaps come first here (your trading book)
+        for q, g_bot, g_top in bearish_fvgs(h4, leg_hi + 1, max(leg_lo - 1, leg_hi + 1)):
+            cands.append(dict(start=q + 1, top=g_top, bottom=g_bot,
+                              kind="fair value gap (impulsive move)", gap=True))
+    # other order blocks: the last up candle before each lower high inside the leg,
+    # only if the drop from it broke structure (closed below the low before it)
     for k in [k for k in sh if leg_hi < k < leg_lo]:
         ob = last_bullish_candle(h4, k)
         if ob <= leg_hi:
             continue
+        prior_low = float(L[leg_hi + 1:k].min()) if k > leg_hi + 1 else float(L[leg_hi])
+        if not (C[k + 1:leg_lo + 1] < prior_low).any():
+            continue  # its drop never broke structure: not an order block
+        top, bottom = float(max(H[ob], H[k])), float(L[ob])
+        bottom, _merged, big_gap = _with_small_fvg(h4, ob, top, bottom)
         has_gap = bool(bearish_fvgs(h4, ob, min(ob + 4, len(h4) - 2)))
-        cands.append((ob, float(max(H[ob], H[k])), float(L[ob]), "order block", has_gap))
-    for start, top, bottom, kind, gap in cands:
+        cands.append(dict(start=ob, top=top, bottom=bottom, kind="order block", gap=has_gap,
+                          watch_fvg=big_gap, swept=_swept_liquidity(h4, k, leg_hi)))
+    # supply zones: a second kind of POI, used only when no order block works
+    for start, top, bottom in _supply_zones(h4, max(leg_hi - 3, 0), leg_lo, a):
+        cands.append(dict(start=start, top=top, bottom=bottom, kind="supply zone", gap=True))
+    for cd in cands:
+        start, top, bottom, kind, gap = cd["start"], cd["top"], cd["bottom"], cd["kind"], cd["gap"]
         if top <= bottom:
             continue
-        mid = (top + bottom) / 2
         checks = {
             "broke_structure": True,  # it sits inside the leg that broke structure
             "left_fvg": gap,
-            "in_premium": bool(mid > main["range_eq"]),
+            "in_premium": bool(bottom > main["range_eq"]),
+            "moderate_size": bool(top - bottom <= MAX_ZONE_OF_RANGE *
+                                  (main["range_high"] - main["range_low"])),
             "liquidity_in_front": bool([j for j in sh if j > start and H[j] < bottom]),
         }
         z = {**{k: main[k] for k in ("bos_level", "draw", "range_high", "range_low",
@@ -186,7 +284,8 @@ def _sell_zones(d1, h4, h1, n=2):
              "top": top, "bottom": bottom, "ob_time": str(h4["time"].iloc[start]),
              "checks": checks, "valid": all(checks.values()),
              "dead": bool((C[start + 1:] > top).any()), "tapped_before": False,
-             "extreme": False, "kind": kind}
+             "extreme": False, "kind": kind, "secondary": kind == "supply zone",
+             "watch_fvg": cd.get("watch_fvg"), "swept_liquidity": bool(cd.get("swept"))}
         if not any(_overlap(z, o) for o in zones):
             zones.append(z)
     zones.sort(key=lambda z: z["bottom"])  # lowest first = nearest for a sell pullback
@@ -197,14 +296,27 @@ def find_pois(direction, d1, h4, h1=None, n=2):
     """All the zones, nearest to price first, each with its own checks."""
     if direction == "sell":
         return _sell_zones(d1, h4, h1, n)
-    return [_flip(p) for p in _sell_zones(mirror(d1), mirror(h4),
-                                          mirror(h1) if h1 is not None else None, n)]
+    zones = [_flip(p) for p in _sell_zones(mirror(d1), mirror(h4),
+                                           mirror(h1) if h1 is not None else None, n)]
+    for z in zones:
+        if z.get("kind") == "supply zone":
+            z["kind"] = "demand zone"
+    return zones
 
 
 def pick_zone(zones):
     """The zone to watch now: the nearest valid one price hasn't broken.
     Returns (zone, broken_count, next_zone)."""
-    good = [z for z in zones if z["valid"]]
+    primary = [z for z in zones if z["valid"] and not z.get("secondary")]
+    z, broken, nxt = _first_alive(primary)
+    if z:
+        return z, broken, nxt
+    # no order block (or gap) to watch: fall back to supply/demand zones
+    z2, broken2, nxt2 = _first_alive([z for z in zones if z["valid"] and z.get("secondary")])
+    return z2, broken + broken2, nxt2
+
+
+def _first_alive(good):
     broken = 0
     for i, z in enumerate(good):
         if z["dead"]:

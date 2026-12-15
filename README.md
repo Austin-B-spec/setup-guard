@@ -26,9 +26,19 @@ It never places trades. It only watches and tells you.
 
 ## Every zone, every timeframe (Varis)
 
-- **Every zone:** the bot lists every POI inside the last break-of-structure leg
-  (the extreme order block, other order blocks, fair value gaps), nearest to price
-  first. It watches the nearest one for the confirmation. If price breaks through a
+- **Order blocks first:** a zone is an order block (the last opposite candle before the
+  move that broke structure). Its fair value gap joins the zone only when the gap is
+  small (no bigger than half the order block), so zones stay moderate. Fair value gaps
+  are zones on their own only when price moved impulsively with no swing structure.
+- **Inside premium/discount, never the whole half:** the whole zone must sit in
+  premium (sells) or discount (buys), and be no taller than a third of the range.
+- **Stronger order blocks:** one that swept liquidity is marked 💪 and listed first.
+- **Big gaps:** a fair value gap too big to join the order block is shown as a place
+  to watch for a reaction; the entry zone stays the order block.
+- **Supply and demand zones** (a base of small candles before a strong move) are the
+  second choice: the bot only watches one when no order block works.
+- **Every zone:** the bot lists every POI inside the last break-of-structure leg,
+  nearest to price first. It watches the nearest one for the confirmation. If price breaks through a
   zone with no confirmation, it moves on to the next zone and tells you.
 - **Timeframes:** Daily for direction, 4-hour for structure and zones, 1-hour to
   sharpen the zone, 15-minute for the confirmation.
@@ -109,6 +119,12 @@ Actions → chat-bot. If your Cloudflare login has more than one account, also
 add `CLOUDFLARE_ACCOUNT_ID`.
 
 ## Messages you get
+
+Alerts are short blocks with a blank line between them: what it is, the zone,
+the trade, the chart check, notes. Only **high probability** setups (trend and
+structure agree) get their own alert. Other valid zones go in one short
+**worth watching** list. Entry, stop loss and take profit appear (in the text and
+on the chart) only after the sweep, failure to swing and CISD.
 
 - 👀 approaching a zone
 - 🟡 price is in the zone

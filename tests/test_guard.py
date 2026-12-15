@@ -213,12 +213,17 @@ def test_deriv_default_scan_sends_alert(monkeypatch):
     assert r["trend"]["source"] == "Deriv"
     full, short = main.message(r, "in_zone")
     assert "Prices from Deriv" in full and "Trading range" in full
-    # every alert spells out the trade: POI zone, entry zone, stop loss, take profit, reward
-    for label in ("POI zone", "Entry zone:", "Stop loss:", "Take profit (exit):", "Draw on liquidity:"):
-        assert label in full, label
-    assert "POI zone" in short                                    # WhatsApp short text too
-    new, _ = main.message(r, "new_zone")
-    assert "new zone found" in new and "POI zone" in new
+    # before the sweep, failure to swing and CISD: the zone only, no entry/stop/take profit
+    assert "POI zone" in full and "POI zone" in short
+    assert "Stop loss:" not in full and "Take profit (exit):" not in full
+    assert "\n\n" in full                                          # spaced out in blocks
+    # after the CISD: the trade levels show
+    r["conf"] = dict(r["conf"], step=8)
+    full8, _ = main.message(r, "cisd")
+    for label in ("Entry zone:", "Stop loss:", "Take profit (exit):", "Draw on liquidity:"):
+        assert label in full8, label
+    new, _ = main.message(dict(r, conf=dict(r["conf"], step=2)), "new_zone")
+    assert "new zone" in new and "POI zone" in new
 
 
 def test_under_three_to_one_is_skipped():
@@ -530,7 +535,7 @@ def test_six_hour_used_only_when_four_hour_is_unclear(monkeypatch):
     if auto:
         assert auto[0]["trend"]["zone_tf"] in ("H6", "H8")
         full, _ = main.message(auto[0], "new_zone")
-        assert "The 4-hour had no clear structure" in full
+        assert "The 4H had no clear structure" in full
 
 
 def test_alert_says_which_zone_and_what_comes_next():
@@ -542,7 +547,7 @@ def test_alert_says_which_zone_and_what_comes_next():
                  "checks": {}, "draw": 3420.0, "bos_level": 3500.0, "atr_h4": 20.0},
          "conf": {"step": 4, "notes": [], "tf": "M30"}}
     full, _ = main.message(r, "in_zone")
-    assert "Zone 2 of 3 (fair value gap)" in full
+    assert "Zone 2 of 3" in full and "fair value gap · 4H" in full
     assert "broke through 1 nearer zone" in full
     assert "next zone: 3,700.00 - 3,720.00" in full
     assert "30-minute" in full
@@ -604,3 +609,130 @@ def test_sweep_must_take_first_mitigation_high():
     assert c["step"] == 4            # in the zone, but grabbing an old high isn't the sweep
     c2 = confirm("sell", bars(SELL_PATH), ZONE)
     assert c2["step"] >= 8 and c2["swept_level"] == 103            # sweeps the first-mitigation high
+
+
+def _ob_frame(gap_top_of_next):
+    """Bar 1 is the order block (last up candle), bar 2 the impulsive drop."""
+    rows = [(101, 102, 100, 101), (100, 105, 99, 104), (104, 104.5, 89, 90),
+            (90, gap_top_of_next, 85, 86), (86, 87, 84, 85)]
+    return bars(rows)
+
+
+def test_small_fair_value_gap_joins_the_order_block():
+    from guard.poi import _with_small_fvg
+    df = _ob_frame(98.5)            # gap 98.5-99 = 0.5, order block 99-105 = 6
+    bottom, merged, big = _with_small_fvg(df, 1, 105.0, 99.0)
+    assert merged and bottom == 98.5 and big is None
+
+
+def test_big_fair_value_gap_stays_out_of_the_zone():
+    from guard.poi import _with_small_fvg
+    df = _ob_frame(93.0)            # gap 93-99 = 6, as big as the order block
+    bottom, merged, big = _with_small_fvg(df, 1, 105.0, 99.0)
+    assert not merged and bottom == 99.0     # zone = order block only, kept moderate
+    assert big == (93.0, 99.0)               # the big gap is kept to watch for a reaction
+
+
+def test_fair_value_gap_zones_only_on_an_impulsive_move():
+    from guard.poi import _impulsive
+    straight = bars([(100 - 3 * i, 101 - 3 * i, 97 - 3 * i, 97.5 - 3 * i) for i in range(10)])
+    assert _impulsive(straight, 0, 9)                     # no lower high on the way down
+    bumpy = [(100, 101, 97, 98), (98, 99, 95, 96), (96, 97, 93, 94), (94, 95, 92, 93),
+             (93, 98, 92.5, 97), (97, 97.5, 94, 95), (95, 96, 91, 92), (92, 92.5, 88, 89),
+             (89, 90, 86, 87), (87, 88, 84, 85)]
+    assert not _impulsive(bars(bumpy), 0, 9)              # a lower high = structure
+
+
+def test_gold_zones_are_order_blocks_unless_impulsive():
+    from guard.poi import find_pois, _impulsive
+    zones = find_pois("sell", load("D1"), load("H4"))
+    kinds = {z["kind"] for z in zones}
+    assert "fair value gap" not in kinds                  # no plain gap zones any more
+    assert all(k.startswith("order block") or k.endswith("(impulsive move)") for k in kinds)
+
+
+def test_supply_zone_is_a_base_before_a_strong_drop():
+    from guard.poi import _supply_zones
+    rows = [(100, 101, 99, 100.5), (99.5, 100.3, 99.4, 100.2),           # 1: up candle, full body
+            (100.2, 102.0, 100.0, 100.4), (100.4, 101.8, 100.1, 100.6),  # 2-3: base, small bodies
+            (100.6, 100.8, 94.0, 94.5),                                  # 4: strong drop below the base
+            (94.5, 95, 92, 92.5), (92.5, 93, 90, 90.5)]
+    zones = _supply_zones(bars(rows), 0, 6, a=3.0)
+    assert zones and zones[0][1] == 102.0 and zones[0][2] == 100.0      # zone = the base, 100-102
+    assert _supply_zones(bars(rows), 0, 6, a=1.0) == []                 # too tall for a moderate zone
+
+
+def test_supply_demand_zone_only_when_no_order_block_works():
+    from guard.poi import pick_zone
+    ob = {"top": 6, "bottom": 5, "valid": True, "dead": False, "kind": "order block"}
+    sd = {"top": 4, "bottom": 3, "valid": True, "dead": False, "kind": "supply zone", "secondary": True}
+    assert pick_zone([sd, ob])[0] is ob                                 # order block first, even if farther
+    dead_ob = dict(ob, dead=True)
+    zone, broken, _ = pick_zone([sd, dead_ob])
+    assert zone is sd and broken == 1                                   # falls back to supply/demand
+
+
+def _setup(name, aligned, step, dead=False):
+    return {"name": name, "direction": "sell", "price": 100.0, "valid": True, "status": "WAIT",
+            "trend": {"aligned": aligned, "trend": "down", "bias": "down"},
+            "poi": {"top": 110.0, "bottom": 105.0, "dead": dead}, "conf": {"step": step}}
+
+
+def test_only_high_probability_gets_alerts_the_rest_is_worth_watching():
+    from guard import main
+    rs = [_setup("XAUUSD", True, 9), _setup("GBPJPY", False, 4), _setup("EURUSD", False, 1),
+          {"name": "BTCUSD", "status": "SKIP"}]
+    hp, watch = main.watch_lists(rs)
+    assert [r["name"] for r in hp] == ["XAUUSD"]
+    assert [r["name"] for r in watch] == ["GBPJPY"]              # step 1 = nothing worth your time yet
+    text, sig = main.watch_digest(rs)
+    assert "Worth watching" in text and "GBPJPY" in text and "XAUUSD" not in text
+    s = main.summary(rs, [])
+    assert s.index("HIGH PROBABILITY") < s.index("WORTH WATCHING")
+    assert "EURUSD" not in s and "nothing worth your time" in s
+
+
+def test_chart_shows_entry_and_stop_only_after_cisd(tmp_path, monkeypatch):
+    from guard import markup
+    drawn = []
+    monkeypatch.setattr(markup, "_level", lambda ax, y, text, *a, **k: drawn.append(text) if y is not None else None)
+    m = load("H4").tail(60).reset_index(drop=True)
+    poi = find_poi("sell", load("D1"), load("H4"))
+    r = {"name": "XAUUSD", "direction": "sell", "poi": poi, "conf": {"step": 4, "notes": []},
+         "frames": {"H4": m, "H1": m}, "trend": {"zone_tf": "H4"}}
+    markup.draw(r, str(tmp_path / "a.png"))
+    assert not [t for t in drawn if t.split()[0] in ("Entry", "SL", "TP")]   # zone only before the CISD
+    r["conf"] = {"step": 8, "notes": []}
+    markup.draw(r, str(tmp_path / "b.png"))
+    assert any(t.startswith("Entry") for t in drawn) and any(t.startswith("SL") for t in drawn)
+
+
+def test_zone_is_an_order_block_inside_premium_never_the_whole_half():
+    from guard.poi import find_pois, MAX_ZONE_OF_RANGE
+    for z in find_pois("sell", load("D1"), load("H4")):
+        assert "moderate_size" in z["checks"]
+        if z["valid"]:
+            assert z["bottom"] > z["range_eq"]                                  # all of it in premium
+            assert z["top"] - z["bottom"] <= MAX_ZONE_OF_RANGE * (z["range_high"] - z["range_low"])
+
+
+def test_order_block_that_swept_liquidity_is_stronger():
+    from guard.poi import _swept_liquidity
+    rows = [(10, 11, 9, 10.5), (10.5, 12, 10, 11), (11, 11.5, 10, 10.2), (10.2, 10.8, 9.8, 10.0),
+            (10.0, 12.5, 9.9, 11.8), (11.8, 12.0, 10.5, 10.6), (10.6, 10.9, 9.0, 9.2)]
+    df = bars(rows)
+    assert _swept_liquidity(df, 4, 0)            # bar 4 took out the earlier 12.0 high
+    assert not _swept_liquidity(bars([r if i != 4 else (10.0, 11.5, 9.9, 11.0) for i, r in enumerate(rows)]), 4, 0)
+
+
+def test_alert_shows_strength_and_big_gap_to_watch():
+    from guard import main
+    r = {"name": "XAUUSD", "direction": "sell", "price": 3600.0, "valid": True,
+         "trend": {"bias": "down", "tf": "D1", "zone_tf": "H4", "aligned": True, "trend": "down"},
+         "poi": {"top": 3690.0, "bottom": 3650.0, "kind": "order block", "checks": {},
+                 "swept_liquidity": True, "watch_fvg": (3600.0, 3650.0),
+                 "draw": 3420.0, "bos_level": 3500.0, "atr_h4": 20.0},
+         "conf": {"step": 4, "notes": []}}
+    full, _ = main.message(r, "in_zone")
+    assert "Strong order block" in full
+    assert "Big fair value gap at 3,600.00 - 3,650.00" in full and "stays the order block" in full

@@ -21,7 +21,8 @@ ZONE_CHECKS = {
     "broke_structure": "it didn't break structure",
     "swept_prev_wick": "it didn't grab the previous candle's wick",
     "left_fvg": "it left no gap (FVG) behind it",
-    "in_premium": "it's in the wrong half of the true trading range (sells need premium, buys need discount)",
+    "in_premium": "it's not fully in the right half of the true trading range (sells need premium, buys need discount)",
+    "moderate_size": "it's too big: the zone has to be a refined order block, not the whole premium/discount half",
     "liquidity_in_front": "there's no liquidity (old highs/lows) in front of it",
 }
 

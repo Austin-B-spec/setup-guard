@@ -104,22 +104,27 @@ def draw(r, path, bars_h4=120, bars_h1=120):
     if b:
         a1.add_patch(Rectangle((max((j or n1 - 3), 0), b["bottom"]), n1 - (j or n1 - 3) + 6,
                                b["top"] - b["bottom"], color="#1f77b4", alpha=0.25))
+    # Entry, stop loss and take profit only once price has swept liquidity,
+    # failed to swing and changed state of delivery (CISD) - before that, the zone only.
     pl = r.get("plan")
-    if pl:
-        entry, stop, tp = pl.get("entry"), pl.get("stop"), pl.get("tp")
-        note = ""
-    else:
-        pv = planned_levels(side, p, frames.get("H4")) or {}
-        entry = (p["top"] + p["bottom"]) / 2
-        stop, tp, note = pv.get("stop"), pv.get("tp"), " (planned)"
-    _level(a1, entry, "Entry" + note, "#1f77b4", n1)
-    _level(a1, stop, "SL" + note, "#d62728", n1)
-    _level(a1, tp, "TP" + note, "#2ca02c", n1)
+    entry = stop = tp = None
+    if c.get("step", 0) >= 8:
+        if pl:
+            entry, stop, tp = pl.get("entry"), pl.get("stop"), pl.get("tp")
+            note = ""
+        else:
+            pv = planned_levels(side, p, frames.get("H4")) or {}
+            entry = (p["top"] + p["bottom"]) / 2
+            stop, tp, note = pv.get("stop"), pv.get("tp"), " (planned)"
+        _level(a1, entry, "Entry" + note, "#1f77b4", n1)
+        _level(a1, stop, "SL" + note, "#d62728", n1)
+        _level(a1, tp, "TP" + note, "#2ca02c", n1)
     lows = [x for x in (stop, tp, entry, p["bottom"], p["top"], h1["low"].min(), h1["high"].max())
             if x is not None]
     pad = (max(lows) - min(lows)) * 0.05
     a1.set_ylim(min(lows) - pad, max(lows) + pad)
-    a1.set_title("1-hour: sweep, failure to swing (FTS), CISD, entry, stop loss, take profit",
+    a1.set_title("1-hour: sweep, failure to swing (FTS), CISD, entry, stop loss, take profit"
+                 if entry is not None else "1-hour: the zone (entry, stop and take profit come after the CISD)",
                  fontsize=10)
     fig.tight_layout()
     fig.savefig(path, dpi=90)
