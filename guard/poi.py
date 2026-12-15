@@ -96,6 +96,33 @@ def _impulsive(h4, start, end, n=2):
     return not [k for k in sh if start < k < end]
 
 
+def _supply_zones(h4, leg_hi, leg_lo, a):
+    """Supply zones (demand, for buys): a base of 1-3 small-bodied candles right
+    before a strong drop that closes below the base. Secondary to order blocks,
+    and kept moderate (no taller than 1.5 x the 4-hour ATR)."""
+    O, H, L, C = (h4[c].to_numpy() for c in ("open", "high", "low", "close"))
+    body = abs(C - O)
+    rng = (H - L).clip(min=1e-9)
+    avg_body = float(body[max(0, leg_hi - 20):leg_lo + 1].mean() or 1e-9)
+    out = []
+    for d in range(max(leg_hi, 1), leg_lo + 1):
+        if not (C[d] < O[d] and body[d] >= 1.5 * avg_body):
+            continue  # not a strong drop candle
+        base = []
+        for j in range(d - 1, max(d - 4, -1), -1):
+            if body[j] <= 0.5 * rng[j]:
+                base.append(j)
+            else:
+                break
+        if not base:
+            continue
+        top, bottom = float(H[base].max()), float(L[base].min())
+        if C[d] >= bottom or top - bottom > 1.5 * a or top - bottom <= 0:
+            continue
+        out.append((min(base), top, bottom))
+    return out
+
+
 def _sell_poi(d1, h4, h1, n=2):
     ev = [e for e in bos_events(h4, n) if e.dir == "down"]
     if not ev:
@@ -213,6 +240,9 @@ def _sell_zones(d1, h4, h1, n=2):
         bottom, _merged = _with_small_fvg(h4, ob, top, bottom)
         has_gap = bool(bearish_fvgs(h4, ob, min(ob + 4, len(h4) - 2)))
         cands.append((ob, top, bottom, "order block", has_gap))
+    # supply zones: a second kind of POI, used only when no order block works
+    for start, top, bottom in _supply_zones(h4, max(leg_hi - 3, 0), leg_lo, a):
+        cands.append((start, top, bottom, "supply zone", True))
     for start, top, bottom, kind, gap in cands:
         if top <= bottom:
             continue
@@ -228,7 +258,7 @@ def _sell_zones(d1, h4, h1, n=2):
              "top": top, "bottom": bottom, "ob_time": str(h4["time"].iloc[start]),
              "checks": checks, "valid": all(checks.values()),
              "dead": bool((C[start + 1:] > top).any()), "tapped_before": False,
-             "extreme": False, "kind": kind}
+             "extreme": False, "kind": kind, "secondary": kind == "supply zone"}
         if not any(_overlap(z, o) for o in zones):
             zones.append(z)
     zones.sort(key=lambda z: z["bottom"])  # lowest first = nearest for a sell pullback
@@ -239,14 +269,27 @@ def find_pois(direction, d1, h4, h1=None, n=2):
     """All the zones, nearest to price first, each with its own checks."""
     if direction == "sell":
         return _sell_zones(d1, h4, h1, n)
-    return [_flip(p) for p in _sell_zones(mirror(d1), mirror(h4),
-                                          mirror(h1) if h1 is not None else None, n)]
+    zones = [_flip(p) for p in _sell_zones(mirror(d1), mirror(h4),
+                                           mirror(h1) if h1 is not None else None, n)]
+    for z in zones:
+        if z.get("kind") == "supply zone":
+            z["kind"] = "demand zone"
+    return zones
 
 
 def pick_zone(zones):
     """The zone to watch now: the nearest valid one price hasn't broken.
     Returns (zone, broken_count, next_zone)."""
-    good = [z for z in zones if z["valid"]]
+    primary = [z for z in zones if z["valid"] and not z.get("secondary")]
+    z, broken, nxt = _first_alive(primary)
+    if z:
+        return z, broken, nxt
+    # no order block (or gap) to watch: fall back to supply/demand zones
+    z2, broken2, nxt2 = _first_alive([z for z in zones if z["valid"] and z.get("secondary")])
+    return z2, broken + broken2, nxt2
+
+
+def _first_alive(good):
     broken = 0
     for i, z in enumerate(good):
         if z["dead"]:

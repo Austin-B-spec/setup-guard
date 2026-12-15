@@ -297,6 +297,8 @@ def message(r, kind, tz="Africa/Lagos"):
     if p.get("of"):
         lines.append(f"Zone {p['rank']} of {p['of']} ({p.get('kind', 'zone')}) on the "
                      f"{tfname.get(t.get('zone_tf'), '4-hour')} chart")
+    if p.get("secondary"):
+        lines.append(f"No order block to watch, so this is a {p.get('kind', 'supply/demand zone')} (second choice)")
     if p.get("broken_before"):
         n = p["broken_before"]
         lines.append(f"Price broke through {n} nearer zone{'s' if n > 1 else ''} with no confirmation, "

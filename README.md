@@ -30,6 +30,8 @@ It never places trades. It only watches and tells you.
   move that broke structure). Its fair value gap joins the zone only when the gap is
   small (no bigger than half the order block), so zones stay moderate. Fair value gaps
   are zones on their own only when price moved impulsively with no swing structure.
+- **Supply and demand zones** (a base of small candles before a strong move) are the
+  second choice: the bot only watches one when no order block works.
 - **Every zone:** the bot lists every POI inside the last break-of-structure leg,
   nearest to price first. It watches the nearest one for the confirmation. If price breaks through a
   zone with no confirmation, it moves on to the next zone and tells you.

@@ -643,3 +643,24 @@ def test_gold_zones_are_order_blocks_unless_impulsive():
     kinds = {z["kind"] for z in zones}
     assert "fair value gap" not in kinds                  # no plain gap zones any more
     assert all(k.startswith("order block") or k.endswith("(impulsive move)") for k in kinds)
+
+
+def test_supply_zone_is_a_base_before_a_strong_drop():
+    from guard.poi import _supply_zones
+    rows = [(100, 101, 99, 100.5), (99.5, 100.3, 99.4, 100.2),           # 1: up candle, full body
+            (100.2, 102.0, 100.0, 100.4), (100.4, 101.8, 100.1, 100.6),  # 2-3: base, small bodies
+            (100.6, 100.8, 94.0, 94.5),                                  # 4: strong drop below the base
+            (94.5, 95, 92, 92.5), (92.5, 93, 90, 90.5)]
+    zones = _supply_zones(bars(rows), 0, 6, a=3.0)
+    assert zones and zones[0][1] == 102.0 and zones[0][2] == 100.0      # zone = the base, 100-102
+    assert _supply_zones(bars(rows), 0, 6, a=1.0) == []                 # too tall for a moderate zone
+
+
+def test_supply_demand_zone_only_when_no_order_block_works():
+    from guard.poi import pick_zone
+    ob = {"top": 6, "bottom": 5, "valid": True, "dead": False, "kind": "order block"}
+    sd = {"top": 4, "bottom": 3, "valid": True, "dead": False, "kind": "supply zone", "secondary": True}
+    assert pick_zone([sd, ob])[0] is ob                                 # order block first, even if farther
+    dead_ob = dict(ob, dead=True)
+    zone, broken, _ = pick_zone([sd, dead_ob])
+    assert zone is sd and broken == 1                                   # falls back to supply/demand
