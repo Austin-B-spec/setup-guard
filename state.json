@@ -97,7 +97,12 @@
   "XAGUSD|sell|44.45870|44.06370|new_zone|",
   "GBPCAD|sell|1.86613|1.85889|new_zone|",
   "EURGBP|sell|0.83691|0.83672|in_zone|2026-12-15 07:00:00+00:00",
-  "USDJPY|buy|161.35700|161.29800|new_zone|"
+  "USDJPY|buy|161.35700|161.29800|new_zone|",
+  "EURAUD|buy|1.65728|1.65644|new_zone|",
+  "AUDUSD|sell|0.65016|0.64905|new_zone|",
+  "GBPCAD|sell|1.86090|1.85862|new_zone|",
+  "GBPAUD|buy|1.98387|1.98381|new_zone|",
+  "EURNZD|buy|2.00411|2.00128|approaching|"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -354,8 +359,38 @@
    "market": "USDJPY",
    "side": "buy",
    "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-15T12:01+00:00",
+   "market": "EURAUD",
+   "side": "buy",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-15T12:01+00:00",
+   "market": "AUDUSD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-15T12:01+00:00",
+   "market": "GBPCAD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-15T12:01+00:00",
+   "market": "GBPAUD",
+   "side": "buy",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-15T12:01+00:00",
+   "market": "EURNZD",
+   "side": "buy",
+   "alert": "approaching"
   }
  ],
- "watch_sig": "EURCHF:buy:2|Germany 40:sell:2|Step Index 200:sell:2|Volatility 50 Index:buy:2|Volatility 75 Index:buy:3",
- "watch_at": "2026-12-15 10:01:38.945457+00:00"
+ "watch_sig": "EURCHF:buy:2|Germany 40:sell:2|Step Index 200:sell:2|Volatility 50 Index:buy:2|Volatility 75 Index:buy:2",
+ "watch_at": "2026-12-15 12:01:45.009144+00:00"
 }
