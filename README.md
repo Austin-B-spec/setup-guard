@@ -115,6 +115,12 @@ add `CLOUDFLARE_ACCOUNT_ID`.
 
 ## Messages you get
 
+Alerts are short blocks with a blank line between them: what it is, the zone,
+the trade, the chart check, notes. Only **high probability** setups (trend and
+structure agree) get their own alert. Other valid zones go in one short
+**worth watching** list. Entry, stop loss and take profit appear (in the text and
+on the chart) only after the sweep, failure to swing and CISD.
+
 - 👀 approaching a zone
 - 🟡 price is in the zone
 - 🟠 CISD done, nearly ready

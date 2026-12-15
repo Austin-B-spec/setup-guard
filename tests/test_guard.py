@@ -213,12 +213,17 @@ def test_deriv_default_scan_sends_alert(monkeypatch):
     assert r["trend"]["source"] == "Deriv"
     full, short = main.message(r, "in_zone")
     assert "Prices from Deriv" in full and "Trading range" in full
-    # every alert spells out the trade: POI zone, entry zone, stop loss, take profit, reward
-    for label in ("POI zone", "Entry zone:", "Stop loss:", "Take profit (exit):", "Draw on liquidity:"):
-        assert label in full, label
-    assert "POI zone" in short                                    # WhatsApp short text too
-    new, _ = main.message(r, "new_zone")
-    assert "new zone found" in new and "POI zone" in new
+    # before the sweep, failure to swing and CISD: the zone only, no entry/stop/take profit
+    assert "POI zone" in full and "POI zone" in short
+    assert "Stop loss:" not in full and "Take profit (exit):" not in full
+    assert "\n\n" in full                                          # spaced out in blocks
+    # after the CISD: the trade levels show
+    r["conf"] = dict(r["conf"], step=8)
+    full8, _ = main.message(r, "cisd")
+    for label in ("Entry zone:", "Stop loss:", "Take profit (exit):", "Draw on liquidity:"):
+        assert label in full8, label
+    new, _ = main.message(dict(r, conf=dict(r["conf"], step=2)), "new_zone")
+    assert "new zone" in new and "POI zone" in new
 
 
 def test_under_three_to_one_is_skipped():
@@ -530,7 +535,7 @@ def test_six_hour_used_only_when_four_hour_is_unclear(monkeypatch):
     if auto:
         assert auto[0]["trend"]["zone_tf"] in ("H6", "H8")
         full, _ = main.message(auto[0], "new_zone")
-        assert "The 4-hour had no clear structure" in full
+        assert "The 4H had no clear structure" in full
 
 
 def test_alert_says_which_zone_and_what_comes_next():
@@ -542,7 +547,7 @@ def test_alert_says_which_zone_and_what_comes_next():
                  "checks": {}, "draw": 3420.0, "bos_level": 3500.0, "atr_h4": 20.0},
          "conf": {"step": 4, "notes": [], "tf": "M30"}}
     full, _ = main.message(r, "in_zone")
-    assert "Zone 2 of 3 (fair value gap)" in full
+    assert "Zone 2 of 3" in full and "fair value gap · 4H" in full
     assert "broke through 1 nearer zone" in full
     assert "next zone: 3,700.00 - 3,720.00" in full
     assert "30-minute" in full
@@ -664,3 +669,38 @@ def test_supply_demand_zone_only_when_no_order_block_works():
     dead_ob = dict(ob, dead=True)
     zone, broken, _ = pick_zone([sd, dead_ob])
     assert zone is sd and broken == 1                                   # falls back to supply/demand
+
+
+def _setup(name, aligned, step, dead=False):
+    return {"name": name, "direction": "sell", "price": 100.0, "valid": True, "status": "WAIT",
+            "trend": {"aligned": aligned, "trend": "down", "bias": "down"},
+            "poi": {"top": 110.0, "bottom": 105.0, "dead": dead}, "conf": {"step": step}}
+
+
+def test_only_high_probability_gets_alerts_the_rest_is_worth_watching():
+    from guard import main
+    rs = [_setup("XAUUSD", True, 9), _setup("GBPJPY", False, 4), _setup("EURUSD", False, 1),
+          {"name": "BTCUSD", "status": "SKIP"}]
+    hp, watch = main.watch_lists(rs)
+    assert [r["name"] for r in hp] == ["XAUUSD"]
+    assert [r["name"] for r in watch] == ["GBPJPY"]              # step 1 = nothing worth your time yet
+    text, sig = main.watch_digest(rs)
+    assert "Worth watching" in text and "GBPJPY" in text and "XAUUSD" not in text
+    s = main.summary(rs, [])
+    assert s.index("HIGH PROBABILITY") < s.index("WORTH WATCHING")
+    assert "EURUSD" not in s and "nothing worth your time" in s
+
+
+def test_chart_shows_entry_and_stop_only_after_cisd(tmp_path, monkeypatch):
+    from guard import markup
+    drawn = []
+    monkeypatch.setattr(markup, "_level", lambda ax, y, text, *a, **k: drawn.append(text) if y is not None else None)
+    m = load("H4").tail(60).reset_index(drop=True)
+    poi = find_poi("sell", load("D1"), load("H4"))
+    r = {"name": "XAUUSD", "direction": "sell", "poi": poi, "conf": {"step": 4, "notes": []},
+         "frames": {"H4": m, "H1": m}, "trend": {"zone_tf": "H4"}}
+    markup.draw(r, str(tmp_path / "a.png"))
+    assert not [t for t in drawn if t.split()[0] in ("Entry", "SL", "TP")]   # zone only before the CISD
+    r["conf"] = {"step": 8, "notes": []}
+    markup.draw(r, str(tmp_path / "b.png"))
+    assert any(t.startswith("Entry") for t in drawn) and any(t.startswith("SL") for t in drawn)

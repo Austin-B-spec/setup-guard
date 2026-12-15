@@ -89,6 +89,12 @@ vision:
   hold_if_skip: false
 
 # Which messages you want. true = send, false = stay quiet.
+# Only high probability setups (trend and structure agree) get their own alert.
+# Valid zones that aren't high probability or ready yet go in one short
+# "worth watching" list instead (sent when it changes, at most every 2 hours).
+alerts_high_probability_only: true
+worth_watching: true
+
 alerts:
   new_zone: true      # a new POI zone was found - price hasn't come to it yet
   approaching: true   # price is getting close to a POI
