@@ -85,7 +85,8 @@
   "BTCUSD|sell|48718.79800|48499.95000|new_zone|",
   "Step Index 200|sell|11430.40000|11413.60000|new_zone|",
   "GBPJPY|sell|209.53400|209.35400|new_zone|",
-  "USDJPY|buy|161.50200|161.33100|approaching|"
+  "USDJPY|buy|161.50200|161.33100|approaching|",
+  "USDJPY|buy|161.50200|161.33100|new_zone|"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -270,6 +271,12 @@
    "market": "USDJPY",
    "side": "buy",
    "alert": "approaching"
+  },
+  {
+   "time": "2026-12-15T01:01+00:00",
+   "market": "USDJPY",
+   "side": "buy",
+   "alert": "new_zone"
   }
  ]
 }
