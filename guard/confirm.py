@@ -163,3 +163,76 @@ def confirm(direction: str, m15: pd.DataFrame, poi: dict, n: int = 2) -> dict:
         b = r["entry_block"]
         b["bottom"], b["top"] = -b["top"], -b["bottom"]
     return r
+
+
+def _sell_accumulation(h: pd.DataFrame, zone_top: float, zone_bottom: float, atr_h4: float,
+                       min_len: int = 6, max_len: int = 30, lookback: int = 72) -> dict:
+    """Varis's second confirmation entry, "accumulation and distribution", on
+    the 1-hour: inside the POI price goes sideways (equal highs, equal lows),
+    building orders, then a body closes below the whole range. Entry = the
+    nearest order block inside the range, stop above the range, target the
+    internal range liquidity / draw on liquidity."""
+    H, L, C, O = (h[c].to_numpy() for c in ("high", "low", "close", "open"))
+    N = len(h)
+    out = {"step": 0, "notes": [], "type": "accumulation"}
+    if N < min_len + 2:
+        return out
+    lo_i = max(0, N - lookback)
+    best = None
+    for e in range(N - 1, lo_i + min_len - 1, -1):      # e = breakout candle
+        for ln in range(min_len, max_len + 1):
+            s = e - ln
+            if s < lo_i:
+                break
+            top, bot = float(H[s:e].max()), float(L[s:e].min())
+            rng = top - bot
+            if rng <= 0 or rng > atr_h4 * 1.2:
+                continue
+            if top < zone_bottom or bot > zone_top:      # range must sit in the POI
+                continue
+            if not (C[e] < bot and all(C[x] >= bot for x in range(s, e))):
+                continue
+            tol = rng * 0.15
+            eq_hi = [i for i in range(s, e) if H[i] >= top - tol]
+            eq_lo = [i for i in range(s, e) if L[i] <= bot + tol]
+            if eq_hi[-1] - eq_hi[0] < 2 or eq_lo[-1] - eq_lo[0] < 2:
+                continue                                 # needs two separate touches each side
+            best = (s, e, top, bot)
+        if best:
+            break
+    if not best:
+        return out
+    s, e, top, bot = best
+    ups = [i for i in range(s, e) if C[i] > O[i]]
+    ob = ups[-1] if ups else e - 1
+    block = {"type": "order block", "bottom": float(L[ob]), "top": float(H[ob]),
+             "time": _t(h, ob)}
+    out.update(step=9, t0=_t(h, s), accumulation_high=top, accumulation_low=bot,
+               breakout_time=_t(h, e), protected=top, failed_swing=top,
+               cisd_level=bot, cisd_time=_t(h, e), entry_block=block,
+               entry=(block["bottom"] + block["top"]) / 2)
+    out["notes"].append("accumulation in the zone, then a break below it (accumulation and distribution entry)")
+    after = range(e + 1, N)
+    if any(C[x] > top for x in after):
+        out["notes"].append("body closed back above the accumulation - setup invalid")
+        out["step"] = 4
+        return out
+    if any(H[x] >= block["bottom"] for x in after):
+        out["step"] = 10
+    return out
+
+
+def accumulation(direction: str, h1: pd.DataFrame, poi: dict) -> dict:
+    if direction == "sell":
+        return _sell_accumulation(h1, poi["top"], poi["bottom"], poi["atr_h4"])
+    r = _sell_accumulation(mirror(h1), -poi["bottom"], -poi["top"], poi["atr_h4"])
+    for key in ("accumulation_high", "accumulation_low", "protected", "failed_swing",
+                "cisd_level", "entry"):
+        if key in r:
+            r[key] = -r[key]
+    if "accumulation_high" in r:
+        r["accumulation_high"], r["accumulation_low"] = r["accumulation_low"], r["accumulation_high"]
+    if "entry_block" in r:
+        b = r["entry_block"]
+        b["bottom"], b["top"] = -b["top"], -b["bottom"]
+    return r

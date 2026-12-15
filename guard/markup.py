@@ -98,7 +98,7 @@ def draw(r, path, bars_h4=120, bars_h1=120):
     i, j = _idx(h1, c.get("failed_swing_time")), _idx(h1, c.get("cisd_time"))
     if j is not None and c.get("cisd_level") is not None:
         a1.hlines(c["cisd_level"], i if i is not None else max(j - 4, 0), j, color="#8c564b", linewidth=2)
-        a1.annotate("CISD", (j, c["cisd_level"]), color="#8c564b", fontsize=9, weight="bold",
+        a1.annotate("Range break" if c.get("type") == "accumulation" else "CISD", (j, c["cisd_level"]), color="#8c564b", fontsize=9, weight="bold",
                     va="top" if mark_up else "bottom")
     b = c.get("entry_block")
     if b:
