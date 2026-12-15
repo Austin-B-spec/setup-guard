@@ -102,7 +102,8 @@
   "AUDUSD|sell|0.65016|0.64905|new_zone|",
   "GBPCAD|sell|1.86090|1.85862|new_zone|",
   "GBPAUD|buy|1.98387|1.98381|new_zone|",
-  "EURNZD|buy|2.00411|2.00128|approaching|"
+  "EURNZD|buy|2.00411|2.00128|approaching|",
+  "EURNZD|buy|2.00411|2.00128|new_zone|"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -389,6 +390,12 @@
    "market": "EURNZD",
    "side": "buy",
    "alert": "approaching"
+  },
+  {
+   "time": "2026-12-15T14:01+00:00",
+   "market": "EURNZD",
+   "side": "buy",
+   "alert": "new_zone"
   }
  ],
  "watch_sig": "EURCHF:buy:2|Germany 40:sell:2|Step Index 200:sell:2|Volatility 50 Index:buy:2|Volatility 75 Index:buy:2",
