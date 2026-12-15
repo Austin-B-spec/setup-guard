@@ -81,7 +81,11 @@
   "Germany 40|sell|25657.05000|25490.50000|new_zone|",
   "ETHUSD|sell|1663.78650|1603.07500|new_zone|",
   "XAGUSD|sell|43.54790|43.44900|new_zone|",
-  "AUDCAD|sell|0.93922|0.93715|new_zone|"
+  "AUDCAD|sell|0.93922|0.93715|new_zone|",
+  "BTCUSD|sell|48718.79800|48499.95000|new_zone|",
+  "Step Index 200|sell|11430.40000|11413.60000|new_zone|",
+  "GBPJPY|sell|209.53400|209.35400|new_zone|",
+  "USDJPY|buy|161.50200|161.33100|approaching|"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -242,6 +246,30 @@
    "market": "AUDCAD",
    "side": "sell",
    "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-15T00:01+00:00",
+   "market": "BTCUSD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-15T00:01+00:00",
+   "market": "Step Index 200",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-15T00:01+00:00",
+   "market": "GBPJPY",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-15T00:01+00:00",
+   "market": "USDJPY",
+   "side": "buy",
+   "alert": "approaching"
   }
  ]
 }
