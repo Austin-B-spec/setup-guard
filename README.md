@@ -12,23 +12,22 @@ It never places trades. It only watches and tells you.
 
 ## What it checks (your rulebook, in order)
 
-| Step | What the guard looks for | Timeframe |
+| Rule | What the guard looks for | Timeframe |
 |---|---|---|
-| 1 | Trend vs structure: breaks of structure by **body close** (wicks don't count). **Structure** = the latest breaks (one break against it is treated as a trap). **Trend** = 3+ breaks the same way. Both agree = high probability; they disagree = low probability (marked in the alert). | Daily (4H backup) |
-| 2 | The most recent break of structure in the trend direction | Daily / 4H |
-| 3 | The order block that caused it, refined to 1H, and its 5 checks: broke structure, swept previous wick, left FVG, sits in the premium (sells) / discount (buys) half of the **true trading range** (the high that caused the last break to the low after it), liquidity in front | 4H → 1H |
-| 4 | Price comes back into the zone | 15m |
-| 5 | Liquidity sweep (wick takes a 15m high/low, closes back inside) | 15m |
-| 6 | Sweep validated (price takes out the low/high that fed the sweep) | 15m |
-| 7 | Failure to swing (pullback can't beat the sweep extreme) | 15m |
-| 8 | Change in state of delivery (body close beyond the failed swing's origin) | 15m |
-| 9 | Entry block (FVG or order block from the CISD leg) + stop, targets, risk-to-reward, lot size | 15m |
+| 1 | Identify the last Daily price-action leg as higher-timeframe context. | Daily |
+| 2 | Read the latest clear structure and check alignment with the Daily leg. Breaks require a **body close** beyond a confirmed swing. Use 6H, then 8H only if 4H structure is unclear. | 4H (6H/8H fallback) |
+| 3 | Mark the latest BOS on the selected structure timeframe and define the current trading range from its origin swing through the low/high made after the break. | 4H (6H/8H fallback) |
+| 4 | Find the 4H order block that led to the break. Refine to a contained 1H order block when available; a small, nearby 1H FVG may join only during that refinement. Never refine below 1H. | 4H → 1H |
+| 5 | Price returns into the zone. | 15m |
+| 6 | Liquidity sweep, then validation of the move that fed the sweep. | 15m |
+| 7 | Failure to swing, then change in state of delivery (body close beyond the failed swing's origin). | 15m |
+| 8 | Entry block (FVG or order block from the CISD leg), stop, targets and risk plan. A sweep alone is not a reversal. | 15m |
 
 ## Every zone, every timeframe (Varis)
 
-- **Order blocks first:** a zone is an order block (the last opposite candle before the
-  move that broke structure). Its fair value gap joins the zone only when the gap is
-  small (no bigger than half the order block), so zones stay moderate. Fair value gaps
+- **Order blocks first:** a zone starts with the 4H order block (the last opposite candle before the
+  move that broke structure) and is refined on 1H. A nearby 1H fair value gap joins only
+  during refinement, only when it is small (no bigger than half the refined order block). Fair value gaps
   are zones on their own only when price moved impulsively with no swing structure.
 - **Inside premium/discount, never the whole half:** the whole zone must sit in
   premium (sells) or discount (buys), and be no taller than a third of the range.
@@ -47,11 +46,27 @@ It never places trades. It only watches and tells you.
 - **30-minute:** after price reaches the zone, the sweep can show on the 15-minute or
   the 30-minute. The bot checks both and says which one.
 
-## Prices: free Deriv feed (the default)
+## Liquidity assessment
 
-The bot reads Deriv's free price feed - no sign-up, no cost. Chart on your
-Deriv MT5 and you see the same market the bot sees (small spread differences
-on forex are possible). Every alert says which feed its prices came from.
+The bot maps equal highs/lows, the previous Daily high/low, and recent major swing
+highs/lows. It marks each target as High, Moderate, Low or Invalidated based on
+observable Daily context, selected higher-timeframe structure, nearer internal
+liquidity, recent delivery and opposing displacement. These labels are qualitative,
+not numerical probabilities. The first version does not map session highs/lows.
+For execution, first-mitigation liquidity remains the default: after price enters the
+POI, wait for a fresh 15-minute swing formed at or after the first touch to be swept,
+then wait for the break that validates it. If price instead takes the swing that
+originated the latest BOS and closes back inside the OB, the bot treats that as the
+sweep event, skips the validation break and moves directly to failure-to-swing, then
+CISD and the entry block. Neither sweep alone is a reversal or entry signal.
+
+## Prices: OANDA for supported forex/metals, Deriv fallback
+
+The default is OANDA for markets it supports, matching the OANDA charts in the
+reference examples. Add `OANDA_API_TOKEN` as a repository secret. Synthetics
+and unsupported markets use Deriv; if the OANDA token is missing or a request
+fails, that market also falls back to Deriv. Every alert names the feed used.
+Set `data_source: deriv` to use Deriv as the default instead.
 
 ## Another MT5 broker (IC Markets, Exness, Goat Funded Trader) - optional, paid
 
@@ -74,10 +89,11 @@ is logged into.
 If MetaApi isn't set up, the bot falls back to OANDA (if `OANDA_API_TOKEN`
 is set) and then Deriv, and every alert says which feed it used.
 
-## OANDA prices (optional)
+## OANDA prices
 
-For charts that use OANDA prices (e.g. `OANDA:XAGUSD`), set `data_source: oanda`.
-OANDA doesn't open accounts for every country, so check it accepts yours first.
+For charts that use OANDA prices (e.g. `OANDA:XAGUSD`), the default is
+`data_source: oanda`. OANDA doesn't open accounts for every country, so check
+it accepts yours first.
 
 1. Open a free OANDA demo (practice) account and create an API token in its account settings.
 2. Add it as the secret `OANDA_API_TOKEN` (Settings → Secrets and variables → Actions).
@@ -108,7 +124,8 @@ in `config.yml`.
 Message your bot like a person: "how's gold looking?", "where's my stop on V75?",
 "what's a CISD?", "how's my win rate?". It answers straight away (not on the
 hour), with Google Gemini as its brain, Varis's rules, the last scan
-(`latest.json`), your journal (`journal.csv`) and a live Deriv price. It only
+(`latest.json`), your journal (`journal.csv`) and the same-feed price when
+available (otherwise the last scanned price). It only
 answers your own chat (`TELEGRAM_CHAT_ID`) and never places trades.
 Send `status` for the last scan and `journal` for your results.
 
@@ -154,10 +171,10 @@ hour it replies with every market and which step it is on.
 3. It replies with your **apikey**. (No reply in 2 minutes? Try again after 24 hours.)
 
 ### 3. GitHub
-1. On github.com, create a new repository named `setup-guard`.
-   Choose **Public**: GitHub's scheduled jobs are only free without limits on
-   public projects. Your passwords and keys stay hidden in Secrets (next step);
-   only the checklist code is public.
+1. Create a **Private** GitHub repository named `setup-guard`.
+   Private repositories use GitHub Actions within the account's included
+   minutes and storage; usage above the included quota may be charged.
+   Keep passwords and API keys in Actions Secrets, never in the code.
 2. Upload these files (or let Claude push them for you).
 3. Go to **Settings → Secrets and variables → Actions → New repository secret**
    and add these four:

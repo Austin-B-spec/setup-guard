@@ -181,10 +181,10 @@ def test_broker_presets_switch_with_one_name():
     assert broker_symbol("US Tech 100", cfg) == "USTECm"
 
 
-def test_config_default_is_free_deriv(monkeypatch):
+def test_config_defaults_to_oanda_with_deriv_fallback(monkeypatch):
     import yaml
     cfg = yaml.safe_load(open("config.yml"))
-    assert cfg["data_source"] == "deriv"
+    assert cfg["data_source"] == "oanda"
     assert cfg["mt5"]["broker"] == "IC Markets"            # ready if he switches to mt5
     assert broker_symbol("XAGUSD", cfg["mt5"]) == "XAGUSD"
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
@@ -615,20 +615,22 @@ def _ob_frame(gap_top_of_next):
     """Bar 1 is the order block (last up candle), bar 2 the impulsive drop."""
     rows = [(101, 102, 100, 101), (100, 105, 99, 104), (104, 104.5, 89, 90),
             (90, gap_top_of_next, 85, 86), (86, 87, 84, 85)]
-    return bars(rows)
+    df = bars(rows)
+    df["time"] = pd.date_range("2026-11-27 00:00", periods=len(rows), freq="1h", tz="UTC")
+    return df
 
 
 def test_small_fair_value_gap_joins_the_order_block():
-    from guard.poi import _with_small_fvg
+    from guard.poi import _with_small_h1_fvg
     df = _ob_frame(98.5)            # gap 98.5-99 = 0.5, order block 99-105 = 6
-    bottom, merged, big = _with_small_fvg(df, 1, 105.0, 99.0)
+    bottom, merged, big = _with_small_h1_fvg(df, df["time"].iloc[1], 105.0, 99.0)
     assert merged and bottom == 98.5 and big is None
 
 
 def test_big_fair_value_gap_stays_out_of_the_zone():
-    from guard.poi import _with_small_fvg
+    from guard.poi import _with_small_h1_fvg
     df = _ob_frame(93.0)            # gap 93-99 = 6, as big as the order block
-    bottom, merged, big = _with_small_fvg(df, 1, 105.0, 99.0)
+    bottom, merged, big = _with_small_h1_fvg(df, df["time"].iloc[1], 105.0, 99.0)
     assert not merged and bottom == 99.0     # zone = order block only, kept moderate
     assert big == (93.0, 99.0)               # the big gap is kept to watch for a reaction
 

@@ -73,11 +73,14 @@ def draw(r, path, bars_h4=120, bars_h1=120):
     _candles(a4, h4)
     n4 = len(h4)
     _zone(a4, p["bottom"], p["top"], n4)
+    _level(a4, p.get("bos_level"), "last BOS", "#00bcd4", n4)
     _level(a4, p.get("range_high"), "range high", "#7f7f7f", n4, ":")
     _level(a4, p.get("range_low"), "range low", "#7f7f7f", n4, ":")
     _level(a4, p.get("range_eq"), "50%", "#9467bd", n4, ":")
     tfname = {"H6": "6-hour", "H8": "8-hour"}.get((r.get("trend") or {}).get("zone_tf"), "4-hour")
-    a4.set_title(f"{tfname}: POI zone and true trading range", fontsize=10)
+    daily = (r.get("trend") or {}).get("daily_direction") or "unclear"
+    structure = (r.get("trend") or {}).get("structure") or "unclear"
+    a4.set_title(f"{tfname}: last BOS, POI and trading range · Daily {daily} / structure {structure}", fontsize=10)
 
     # 1-hour: POI + what happened inside it
     _candles(a1, h1)

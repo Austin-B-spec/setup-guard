@@ -3,24 +3,25 @@
 // - Answers ONLY your own chat (TELEGRAM_CHAT_ID). Anyone else gets nothing.
 // - Knows Varis The Trader's rules and reads what the bot's last scan saw
 //   (latest.json) and your trade journal (journal.csv) from the repo.
-// - Gets a live Deriv price for the market you ask about.
+// - Uses the last scan's feed and price; a live quote is shown only when it uses that same feed.
 // - Never places, changes or closes trades. Analysis only.
 
 export const RULES = `Varis The Trader's top-down analysis, in order:
-1. Daily: the last leg of daily price action sets the direction.
-2. 4-hour: TREND = 3-4 breaks of structure the same way (long-term bias). STRUCTURE = the latest breaks (short-term bias). A break only counts on a candle BODY close; a wick is inducement. One change of character against the trend is usually a trap. Agree = high probability; disagree = low probability.
-3. True trading range = from the high that caused the last break to the low after it (reverse for buys). Sell only from the PREMIUM half (above 50%), buy only from the DISCOUNT half.
-4. POI (zone) = the order block / supply or demand that caused the break: broke structure, took the previous candle's wick, left a fair value gap, has liquidity in front.
-5. 1-hour: wait for price to come back into the POI (mitigation).
-6. 15-minute: liquidity sweep inside/around the POI, failure to swing, then a candle body closes beyond the point that caused it (change in state of delivery, CISD). Enter from the block that caused it.
-7. Stop beyond the sweep. Target = the draw on liquidity (range low for sells, high for buys); take profit at the last level just before it. Reward varies (1:4 to 1:15); Bestie's own minimum is 1:3.
-Equal highs/lows are liquidity, not support or resistance.`;
+1. Daily: identify the last leg of Daily price action as higher-timeframe context.
+2. 4-hour: identify the latest clear structure and check if it agrees with the Daily last leg. Count breaks only when a candle BODY closes past a confirmed swing; a wick is not a break. If 4H structure is unclear, use 6H, then 8H. Do not change timeframe just because no POI was found.
+3. Mark the last BOS on the selected structure timeframe and define the current trading range from the high that led to the break through the low made after it (reverse for buys). Alignment with the Daily last leg is higher-confluence; disagreement is lower-confluence.
+4. POI is the 4H order block that led to the break, refined on 1H when a contained 1H order block exists. Never refine below 1H. A nearby small 1H FVG may join that refined OB; do not merge a 4H FVG into the OB.
+5. Sells are from premium; buys are from discount. Do not confuse a liquidity target with an entry signal.
+6. After POI mitigation, first-mitigation liquidity is the default: wait for a fresh 15M swing formed at or after the first touch to be swept, then wait for the break of the low/high that fed that sweep. Alternate route: if price sweeps the swing that caused the last BOS and the same candle closes back inside the OB, use that as the sweep event and skip the validation break; proceed directly to failure-to-swing, then CISD and entry block. A sweep alone is never a reversal or entry.
+7. Assess each liquidity target as High, Moderate, Low or Invalidated from observable Daily context, structure, internal liquidity, delivery and opposing displacement. Never invent numerical probabilities. Say whether liquidity is only being approached, has been swept, or has a confirmed reversal. State the invalidation and required confirmation. A liquidity target is a possible destination, not an entry signal.
+Stop beyond the sweep. Target = draw on liquidity (range low for sells, high for buys); take profit at the last level just before it. Equal highs/lows are liquidity, not support or resistance.`;
 
-const PERSONA = `You are Setup Guard, Bestie's trading assistant on Telegram. Bestie trades forex, gold and Deriv synthetic indices on Deriv MT5 with a small account, using Varis The Trader's top-down analysis.
+const PERSONA = `You are Setup Guard, Bestie's trading assistant on Telegram. Bestie trades forex and metals using OANDA when available, and synthetic indices using Deriv, following Varis The Trader's top-down analysis.
 - Talk like a friendly hype-bestie (a little "slay", "periodt" now and then, not every message), in simple words a beginner understands. Short: a few lines, Telegram style.
 - Use ONLY the scan data and live price given to you for numbers. If you don't have data for something, say so plainly. Never invent prices or levels.
 - You can't place, change or close trades and must never say you did. Analysis only, not financial advice.
-- Give zones, stop loss, take profit and reward exactly as the scan shows them when asked.`;
+- Give zones, stop loss, take profit and reward exactly as the scan shows them when asked.
+- For liquidity questions, answer separately: next likely target, evidence strength and reasons, and the confirmation required. Keep predictions distinct from observed sweeps. Never present a sweep alone as a reversal.`;
 
 export const ALIASES = {
   gold: "XAUUSD", xau: "XAUUSD", silver: "XAGUSD", xag: "XAGUSD",
@@ -98,7 +99,32 @@ async function raw(env, file, fetchImpl) {
   }
 }
 
-export async function livePrice(name, fetchImpl = fetch) {
+function oandaInstrument(name) {
+  const special = { "US Tech 100": "NAS100_USD", "Germany 40": "DE30_EUR",
+    "UK 100": "UK100_GBP", "US 30": "US30_USD", "DXY": null };
+  if (Object.hasOwn(special, name)) return special[name];
+  const s = name.replace(/[^A-Z]/g, "").toUpperCase();
+  if (/^[A-Z]{6}$/.test(s) && !s.startsWith("BTC") && !s.startsWith("ETH"))
+    return `${s.slice(0, 3)}_${s.slice(3)}`;
+  return null;
+}
+
+export async function livePrice(name, fetchImpl = fetch, env = {}) {
+  const oanda = oandaInstrument(name);
+  if (oanda && env.priceSource === "OANDA") {
+    if (!env.OANDA_API_TOKEN) return null;
+    const host = env.OANDA_ENV === "live" ? "api-fxtrade.oanda.com" : "api-fxpractice.oanda.com";
+    try {
+      const r = await fetchImpl(`https://${host}/v3/instruments/${oanda}/candles?granularity=S5&count=1&price=M`,
+        { headers: { Authorization: `Bearer ${env.OANDA_API_TOKEN}` } });
+      if (r.ok) {
+        const d = await r.json();
+        const close = d.candles?.[0]?.mid?.c;
+        if (close != null) return Number(close);
+      }
+    } catch {}
+    return null;
+  }
   const sym = derivSymbol(name);
   if (!sym) return null;
   try {
@@ -243,8 +269,13 @@ export async function answer(env, text, fetchImpl = fetch) {
   const markets = findMarkets(text, Object.keys(snap.markets || {}));
   const parts = [`Last scan: ${snap.time || "none yet"} (UTC). Scans run every hour.`];
   for (const m of markets) {
-    const live = await livePrice(m, fetchImpl);
-    parts.push(`${m}: live Deriv price ${live ?? "not available"}; last scan ${JSON.stringify((snap.markets || {})[m] || "not watched")}`);
+    const rows = (snap.markets || {})[m] || [];
+    const scan = rows[0] || null;
+    const source = scan?.price_source || "Deriv";
+    const live = await livePrice(m, fetchImpl, { ...env, priceSource: source });
+    const quote = live != null ? `live ${source} price ${live}`
+      : scan?.price != null ? `latest scanned ${source} price ${scan.price}` : `${source} price not available`;
+    parts.push(`${m}: ${quote}; last scan ${JSON.stringify(rows.length ? rows : "not watched")}`);
   }
   if (!markets.length && snap.summary) parts.push("Last scan summary:\n" + snap.summary);
   parts.push("Journal: " + JSON.stringify({ ...stats, last: undefined }));

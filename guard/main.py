@@ -20,6 +20,7 @@ from .wording import TOTAL, next_rule, now_local, rules_passed, zone_problems
 from .data import Feed, resolve
 from .plan import build_plan, estimate_rr, planned_levels  # noqa: F401
 from .risk import lot_size, spec_for, usd_rates
+from .liquidity import analyze as analyze_liquidity
 from . import journal
 from .mt5feed import broker_symbol, make_feed
 from .oanda import OandaFeed, instrument
@@ -97,22 +98,26 @@ async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
     d1, h4, h1, m15 = (closed(data[t]) for t in ("D1", "H4", "H1", "M15"))
     price = float(m15_all["close"].iloc[-1])
 
-    # Structure chart: the 4-hour. Only when the 4-hour has no clear structure
-    # (no clear trend, or no valid zone) does the bot try the 6-hour, then the 8-hour.
+    # Use 4H structure when it is clear. Try 6H, then 8H only when the prior
+    # structure read itself is unclear; an absent POI is not a reason to change TF.
     trend = picked = None
     for tf, frame in (("H4", h4), ("H6", None), ("H8", None)):
         if frame is None:
             frame = closed(resample(data["H1"], tf))
         t = read_trend(d1, frame)
         t["source"], t["zone_tf"] = source, tf
+        t["structure_tf"] = tf
         if trend is None:
             trend = t
-        if not t["bias"] or t["choppy"]:
+        if not t.get("structure_clear") or t.get("choppy"):
             continue
+        trend = t
+        h4 = frame
         zone, broken, nxt = pick_zone(find_pois(t["direction"], d1, frame, h1))
         if zone:
-            trend, picked, h4 = t, (zone, broken, nxt), frame
-            break
+            picked = (zone, broken, nxt)
+        # A clear read on this timeframe wins, even when it has no usable POI.
+        break
     results = []
     zones = []
     if picked:
@@ -143,9 +148,14 @@ async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
     if not zones:
         reason = ("market is choppy, no clear trend" if trend["choppy"]
                   else "no clear trend or no valid zone")
-        return [{"name": name, "status": "SKIP", "reason": reason, "trend": trend, "price": price}]
+        liquidity = analyze_liquidity(d1, h4, h1, m15, trend, current_price=price)
+        return [{"name": name, "status": "SKIP", "reason": reason, "trend": trend,
+                 "price": price, "price_source": source, "liquidity": liquidity}]
 
     for direction, poi in zones:
+        poi["structure_tf"] = trend.get("structure_tf") or trend.get("zone_tf")
+        poi["bos_tf"] = poi["structure_tf"]
+        poi["direction"] = direction
         conf = {"step": 0, "notes": []}
         if not poi["dead"]:
             # the sweep can show on the 15-minute or the 30-minute: use whichever is further along
@@ -157,6 +167,7 @@ async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
         r = {"name": name, "code": code or name, "direction": direction, "trend": trend, "poi": poi,
              "conf": conf, "price": price, "m15": m15_all,
              "frames": {"D1": d1, "H4": h4, "H1": h1, "M15": m15_all}}
+        r["liquidity"] = analyze_liquidity(d1, h4, h1, m15, trend, poi, current_price=price)
         failed = [k for k, ok in poi["checks"].items() if not ok]
         r["valid"] = poi["valid"] and not poi["dead"]
         r["status"] = "SKIP" if not r["valid"] else verdict(conf["step"])
@@ -297,7 +308,9 @@ def message(r, kind, tz="Africa/Lagos"):
                    f"⚠️ Low probability (structure {t.get('structure')}, trend {t['trend']})")
     # block 2: the zone and what to wait for
     kind_name = p.get("kind", "zone").replace("order block (extreme)", "extreme order block")
-    where = [f"📍 POI zone: {zone} · {kind_name} · {tfname.get(t.get('zone_tf'), '4H')}",
+    poi_tf = p.get("poi_tf") or "H4"
+    zone_path = f"{tfname.get(t.get('zone_tf'), '4H')} → {poi_tf} POI"
+    where = [f"📍 POI zone: {zone} · {kind_name} · {zone_path}",
              f"Price now: {fmt(ref)}"]
     if p.get("of"):
         nz = p.get("next_zone")
@@ -347,6 +360,46 @@ def message(r, kind, tz="Africa/Lagos"):
         check += [f"   • {prob}" for prob in v.get("problems", [])[:2]]
     # block 5: warnings, short
     notes = []
+    if step == 6 and (r.get("conf") or {}).get("sweep_path") == "bos_origin":
+        notes.append("✅ BOS-origin swing was swept after POI mitigation and price closed back inside the OB; the validation step was skipped and the bot is checking for failure to swing")
+    if p.get("fvg_merged"):
+        notes.append("ℹ️ Refined to the 1H order block and merged with a nearby small 1H FVG")
+    liq = r.get("liquidity") or {}
+    target = liq.get("next_target")
+    if target:
+        notes.append(f"💧 Next liquidity: {target['pool_side']} at {fmt(target['level'], ref)} "
+                     f"({target['kind']}, {target['timeframe']}) — {target['likelihood']} likelihood")
+        ev = target["evidence"]
+        notes.append("Evidence: Daily " + ("supports" if ev["daily_context_supports"] else "does not support") +
+                     "; structure " + ("supports" if ev["structure_supports"] else "does not support") +
+                     "; recent delivery " + ("supports" if ev["recent_delivery_supports"] else "does not support") +
+                     ("; opposing break/displacement present" if ev["opposing_structure_or_displacement"] else "") +
+                     ("; a nearer internal pool comes first" if ev["internal_pool_before_this_target"] else ""))
+        if target.get("invalidation_level") is not None:
+            notes.append(f"Target invalidation: structure fails beyond {fmt(target['invalidation_level'], ref)}")
+        notes.append("Confirmation: sweep, rejection, opposing displacement, 15M MSS, then retracement; a sweep alone is not an entry")
+    elif liq:
+        notes.append("💧 No clear high/moderate next liquidity target; the directional read is mixed or weak")
+    ps = liq.get("poi_sweep")
+    if ps:
+        evidence = "; ".join(ps.get("evidence") or []) or "insufficient evidence"
+        notes.append(f"POI BOS-origin sweep: {ps['likelihood']} likelihood · {evidence}")
+        if ps.get("state") == "swept_origin_and_closed_back_inside_ob":
+            notes.append(f"✅ POI sweep observed: BOS-origin {ps['pool_side']} at "
+                         f"{fmt(ps['origin_level'], ref)} was taken and price closed back inside the OB; "
+                         f"{ps.get('post_sweep_read') or 'reversal is not confirmed'}")
+        elif ps.get("state") == "origin_taken_without_close_back_inside_ob":
+            notes.append(f"⚠️ BOS-origin level {fmt(ps['origin_level'], ref)} was taken without a close back inside the OB; no reversal confirmation")
+        elif ps.get("state") == "in_ob_waiting_for_origin_sweep":
+            notes.append(f"👀 In the OB; watching for a sweep of the BOS-origin {ps['pool_side']} at "
+                         f"{fmt(ps['origin_level'], ref)} and a close back inside")
+        elif ps.get("state") == "price_inside_ob_candle_unconfirmed":
+            notes.append("👀 Current price is inside the OB; waiting for the 15M candle to close before confirming entry")
+        elif ps.get("state") == "visited_ob_without_origin_sweep":
+            notes.append(f"ℹ️ POI was visited, but the BOS-origin {ps['pool_side']} at "
+                         f"{fmt(ps['origin_level'], ref)} has not been swept")
+        if ps.get("required_confirmation"):
+            notes.append("Required confirmation: " + ps["required_confirmation"])
     if p.get("swept_liquidity"):
         notes.append("💪 Strong order block: it swept liquidity")
     if p.get("watch_fvg") and step < 8:
@@ -368,7 +421,11 @@ def message(r, kind, tz="Africa/Lagos"):
         notes.append("⚠️ One break against the trend on the big chart: could be a trap")
     # block 6: background in one or two lines
     bg = []
-    tline = f"Trend: {t.get('bias') or '?'} ({'daily' if t.get('tf') == 'D1' else t.get('tf') or '?'})"
+    daily = t.get("daily_direction") or "unclear"
+    structure = t.get("structure") or "unclear"
+    structure_tf = t.get("structure_tf") or t.get("zone_tf") or "H4"
+    alignment = "aligned" if t.get("aligned") else "not aligned / unclear"
+    tline = f"Daily last leg: {daily} · {structure_tf} structure: {structure} ({alignment})"
     if p.get("range_high") is not None:
         half = "premium" if side == "sell" else "discount"
         tline += (f" · Trading range: {fmt(p['range_low'], ref)} - {fmt(p['range_high'], ref)}, "
@@ -397,6 +454,8 @@ def _status_line(r):
     strong = " · 💪 swept liquidity" if p.get("swept_liquidity") else ""
     line = (f"{icon} {r['name']} {side.upper()} · {rules_passed(step)} of {TOTAL} rules{strong}\n"
             f"Zone {zone} · next: {next_rule(step, side)}")
+    if step == 6 and r["conf"].get("sweep_path") == "bos_origin":
+        line += "\nBOS-origin sweep route: first-mitigation validation skipped; waiting for failure to swing"
     if p.get("watch_fvg"):
         g0, g1 = sorted(p["watch_fvg"])
         line += f"\nWatch the big gap {fmt(g0, ref)} - {fmt(g1, ref)} for a reaction"

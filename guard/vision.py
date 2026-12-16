@@ -34,24 +34,30 @@ FRAMES = (("D1", "Daily", 90), ("H4", "4-hour", 120), ("H1", "1-hour", 120), ("M
 
 RULES = """You are checking a trade idea against Varis The Trader's top-down analysis.
 His rules, in order:
-1. Daily: what is the last leg of daily price action doing? That sets the direction.
-2. 4-hour: TREND = 3-4 breaks of structure the same way over time (long-term bias).
-   STRUCTURE = the latest breaks (short-term bias). A break only counts when a candle
-   BODY closes past the swing; a wick-only break is inducement. One change of character
-   against the trend is usually a trap. Structure and trend agreeing = high probability;
-   disagreeing = low probability.
-3. True trading range = from the high that caused the most recent break of structure
+1. Daily: identify the last leg of Daily price action. This is higher-timeframe context.
+2. 4-hour: read the latest clear structure and check whether it agrees with the Daily
+   last leg. Count breaks only when a candle BODY closes past a confirmed swing; a wick
+   is not a break. If 4H structure is unclear, use 6H, then 8H. Do not change timeframe
+   merely because no POI was found.
+3. Mark the latest break of structure on the selected structure timeframe. The current
+   trading range is the high that led to that break through the low after it (reverse
+   for buys). Structure aligned with the Daily last leg is higher-confluence; disagreement
+   is lower-confluence.
+4. POI = the 4H order block that led to the break, refined on 1H when a contained 1H
+   order block exists. Do not refine below 1H. A nearby small 1H fair value gap may join
+   the refined OB; do not merge a 4H gap into the OB zone.
+5. True trading range = from the high that caused the most recent break of structure
    to the low made after it (reverse for buys). Sells only from the PREMIUM half (above
    50%), buys only from the DISCOUNT half. The range high (low for buys) is the
    invalidation point; the range low (high for buys) is the draw on liquidity / final target.
-4. POI = the order block/supply (demand) zone inside premium (discount) that caused the
-   break: it should have broken structure, taken the previous candle's wick, left a fair
-   value gap, and have liquidity (early sellers/buyers) in front of it.
-5. 1-hour: wait for price to come back into the POI (mitigation). That first reaction
+6. 1-hour: wait for price to come back into the POI (mitigation). That first reaction
    traps early traders.
-6. 15-minute: price sweeps the liquidity inside/around the POI, fails to swing past the
-   sweep, then a candle body closes beyond the point that caused the failure to swing
-   (change in state of delivery). Enter from the block that caused it.
+7. After POI mitigation, the default is first-mitigation liquidity: wait for a fresh
+   15-minute swing formed at or after the first touch to be swept, then wait for the
+   validation break that fed that sweep. Alternate route: if price sweeps the swing
+   that caused the latest BOS and that candle closes back inside the OB, treat it as
+   the sweep and skip validation. Then find failure to swing and wait for a candle
+   body close beyond the point that caused it (CISD). Enter from the resulting block.
 7. Stop loss beyond the sweep / invalidation point. The target is always the draw on
    liquidity (range low for sells, range high for buys); take profit at the last range
    level just before it. Reward isn't fixed (1:4, 1:6, even 1:15). The trader's own
@@ -118,7 +124,10 @@ def _content(name, direction, frames, poi, plan, trend, folder):
             images.append((label, f.read()))
     facts = {
         "market": name, "direction": direction,
-        "trend_long_term": trend.get("trend"), "structure_short_term": trend.get("structure"),
+        "daily_last_leg": trend.get("daily_direction"),
+        "structure": trend.get("structure"), "structure_timeframe": trend.get("structure_tf"),
+        "last_bos_level": poi.get("bos_level"), "last_bos_time": poi.get("bos_time"),
+        "poi_timeframe": poi.get("poi_tf"), "small_1h_fvg_merged": poi.get("fvg_merged"),
         "poi_zone": [poi.get("bottom"), poi.get("top")],
         "true_trading_range": [poi.get("range_low"), poi.get("range_high")],
         "draw_on_liquidity": poi.get("draw"),
