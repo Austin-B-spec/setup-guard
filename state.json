@@ -118,7 +118,13 @@
   "AUDNZD|sell|1.22135|1.21755|new_zone|",
   "GBPUSD|sell|1.29231|1.29047|new_zone|",
   "AUDUSD|sell|0.65393|0.65311|new_zone|",
-  "ETHUSD|sell|1495.50650|1474.20500|new_zone|"
+  "ETHUSD|sell|1495.50650|1474.20500|new_zone|",
+  "BTCUSD|sell|48699.61900|47871.40700|new_zone|",
+  "EURUSD|sell|1.08384|1.08225|new_zone|",
+  "AUDNZD|sell|1.21735|1.21546|new_zone|",
+  "EURGBP|buy|0.83463|0.83257|new_zone|",
+  "EURCHF|buy|0.92779|0.92647|new_zone|",
+  "EURNZD|buy|2.00448|2.00260|approaching|"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -501,8 +507,44 @@
    "market": "ETHUSD",
    "side": "sell",
    "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-16T10:51+00:00",
+   "market": "BTCUSD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-16T10:51+00:00",
+   "market": "EURUSD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-16T10:52+00:00",
+   "market": "AUDNZD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-16T10:52+00:00",
+   "market": "EURGBP",
+   "side": "buy",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-16T10:52+00:00",
+   "market": "EURCHF",
+   "side": "buy",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-16T10:52+00:00",
+   "market": "EURNZD",
+   "side": "buy",
+   "alert": "approaching"
   }
  ],
- "watch_sig": "EURGBP:buy:2|Step Index 200:sell:2|Volatility 50 Index:buy:2|Volatility 75 Index:buy:3",
- "watch_at": "2026-12-16 03:01:32.765820+00:00"
+ "watch_sig": "GBPNZD:sell:2|Volatility 50 Index:sell:2",
+ "watch_at": "2026-12-16 10:52:05.726931+00:00"
 }
