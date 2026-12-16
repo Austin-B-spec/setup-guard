@@ -503,6 +503,6 @@
    "alert": "new_zone"
   }
  ],
- "watch_sig": "EURGBP:buy:2|Step Index 200:sell:2|Volatility 50 Index:buy:2|Volatility 75 Index:buy:2",
- "watch_at": "2026-12-16 00:01:36.905776+00:00"
+ "watch_sig": "EURGBP:buy:2|Step Index 200:sell:2|Volatility 50 Index:buy:2|Volatility 75 Index:buy:3",
+ "watch_at": "2026-12-16 03:01:32.765820+00:00"
 }
