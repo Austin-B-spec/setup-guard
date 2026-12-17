@@ -313,6 +313,27 @@ def test_gemini_looks_at_four_chart_pictures(monkeypatch, tmp_path):
     assert "1:3" in body["systemInstruction"]["parts"][0]["text"]
 
 
+def test_gemini_fallback_uses_current_models_and_reports_failure_detail(monkeypatch):
+    import io, json, urllib.request
+    from guard import vision
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    seen = []
+
+    def unavailable(req, timeout=0):
+        seen.append(req.full_url)
+        if len(seen) == 1:
+            raise TimeoutError("slow")
+        body = io.BytesIO(json.dumps({"error": {"message": "temporary capacity issue"}}).encode())
+        raise urllib.error.HTTPError(req.full_url, 503, "unavailable", {}, body)
+
+    monkeypatch.setattr(urllib.request, "urlopen", unavailable)
+    assert vision._ask_gemini([], "check") is None
+    assert [url.rsplit("/models/", 1)[1].split(":", 1)[0] for url in seen] == [
+        "gemini-3.8-flash", "gemini-3.5-flash-lite",
+    ]
+    assert "temporary capacity issue" in vision.LAST_ERROR
+
+
 def test_bad_gemini_answer_means_no_check(monkeypatch, tmp_path):
     import io, json, urllib.request
     from guard import vision
@@ -738,3 +759,4 @@ def test_alert_shows_strength_and_big_gap_to_watch():
     full, _ = main.message(r, "in_zone")
     assert "Strong order block" in full
     assert "Big fair value gap at 3,600.00 - 3,650.00" in full and "stays the order block" in full
+
