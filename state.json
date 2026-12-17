@@ -155,7 +155,8 @@
   "GBPUSD|sell|1.28392|1.28248|approaching|",
   "AUDUSD|sell|0.64626|0.64515|approaching|",
   "AUDCAD|sell|0.93214|0.93076|in_zone|2026-12-17 18:15:00+00:00",
-  "AUDUSD|sell|0.64626|0.64515|in_zone|2026-12-17 20:30:00+00:00"
+  "AUDUSD|sell|0.64626|0.64515|in_zone|2026-12-17 20:30:00+00:00",
+  "USDCHF|buy|0.86821|0.86655|entry_hit|2026-12-17 10:30:00+00:00"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -754,8 +755,30 @@
    "market": "AUDUSD",
    "side": "sell",
    "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T23:01+00:00",
+   "market": "USDCHF",
+   "side": "buy",
+   "alert": "entry_hit"
   }
  ],
  "watch_sig": "EURGBP:buy:2|Germany 40:sell:4|Step Index 200:sell:2|Volatility 50 Index:buy:4|Volatility 75 Index:buy:2",
- "watch_at": "2026-12-17 19:01:43.881205+00:00"
+ "watch_at": "2026-12-17 19:01:43.881205+00:00",
+ "journal": [
+  {
+   "id": "USDCHF|buy|0.86732|0.86641",
+   "market": "USDCHF",
+   "side": "buy",
+   "opened": "2026-12-17T23:01+00:00",
+   "entry": 0.8673150000000001,
+   "stop": 0.8664122142857142,
+   "tp": 0.87385,
+   "reward": 7.24,
+   "status": "waiting",
+   "filled": null,
+   "closed": null,
+   "result_r": null
+  }
+ ]
 }
