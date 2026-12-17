@@ -256,7 +256,7 @@ def analyze(d1, h4, h1, m15, trend, poi=None, current_price=None):
         pools.append({"level": float(prev_day[col]), "kind": kind, "pool_side": side,
                       "timeframe": "D1", "scope": "external", "formed": _iso(prev_day["time"])})
 
-    latest_bos = bos_events(h4, 2)
+    latest_bos = bos_events(h4, 2, external=True)
     htf_direction = trend.get("structure")
     daily_direction = trend.get("daily_direction")
     recent_h4 = h4.tail(4)
@@ -347,3 +347,4 @@ def analyze(d1, h4, h1, m15, trend, poi=None, current_price=None):
     else:
         result["poi_sweep"] = None
     return result
+
