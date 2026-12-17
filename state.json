@@ -128,7 +128,8 @@
   "GBPCHF|buy|1.11100|1.10977|in_zone|2026-12-16 11:45:00+00:00",
   "USDCAD|buy|1.44276|1.43961|new_zone|",
   "USDCHF|buy|0.86959|0.86819|new_zone|",
-  "EURNZD|buy|2.00411|2.00128|in_zone|2026-12-16 20:15:00+00:00"
+  "EURNZD|buy|2.00411|2.00128|in_zone|2026-12-16 20:15:00+00:00",
+  "AUDCAD|sell|0.92955|0.92885|approaching|"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -571,6 +572,12 @@
    "market": "EURNZD",
    "side": "buy",
    "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T01:01+00:00",
+   "market": "AUDCAD",
+   "side": "sell",
+   "alert": "approaching"
   }
  ],
  "watch_sig": "EURGBP:buy:2|Step Index 200:sell:2|Volatility 50 Index:buy:3|Volatility 75 Index:buy:3",
