@@ -136,7 +136,11 @@
   "XAUUSD|sell|3689.64000|3649.97000|in_zone|2026-12-11 01:01:03+00:00",
   "XAUUSD|sell|3689.64000|3649.97000|in_zone|2026-12-11 02:01:04+00:00",
   "US Tech 100|sell|27001.45000|26701.35000|approaching|",
-  "AUDUSD|sell|0.64378|0.64347|new_zone|"
+  "AUDUSD|sell|0.64378|0.64347|new_zone|",
+  "US Tech 100|sell|27001.45000|26701.35000|in_zone|2026-12-17 09:15:00+00:00",
+  "AUDUSD|sell|0.64378|0.64347|approaching|",
+  "USDCHF|buy|0.86959|0.86819|in_zone|2026-12-17 09:15:00+00:00",
+  "GBPCHF|buy|1.11100|1.10977|in_zone|2026-12-17 09:45:00+00:00"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -627,8 +631,32 @@
    "market": "AUDUSD",
    "side": "sell",
    "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-17T10:01+00:00",
+   "market": "US Tech 100",
+   "side": "sell",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T10:01+00:00",
+   "market": "AUDUSD",
+   "side": "sell",
+   "alert": "approaching"
+  },
+  {
+   "time": "2026-12-17T10:01+00:00",
+   "market": "USDCHF",
+   "side": "buy",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T10:01+00:00",
+   "market": "GBPCHF",
+   "side": "buy",
+   "alert": "in_zone"
   }
  ],
- "watch_sig": "EURGBP:buy:2|Step Index 200:sell:2|Volatility 50 Index:buy:4|Volatility 75 Index:buy:2",
- "watch_at": "2026-12-17 06:01:50.354846+00:00"
+ "watch_sig": "EURGBP:buy:2|Germany 40:sell:3|Step Index 200:sell:2|Volatility 50 Index:buy:6|Volatility 75 Index:buy:2",
+ "watch_at": "2026-12-17 10:01:55.589226+00:00"
 }
