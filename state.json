@@ -142,7 +142,9 @@
   "USDCHF|buy|0.86959|0.86819|in_zone|2026-12-17 09:15:00+00:00",
   "GBPCHF|buy|1.11100|1.10977|in_zone|2026-12-17 09:45:00+00:00",
   "USDCAD|buy|1.44276|1.43961|approaching|",
-  "GBPNZD|buy|2.39355|2.38939|new_zone|"
+  "GBPNZD|buy|2.39355|2.38939|new_zone|",
+  "GBPAUD|buy|1.98053|1.97791|approaching|",
+  "GBPNZD|buy|2.39355|2.38939|in_zone|2026-12-17 12:00:00+00:00"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -669,8 +671,20 @@
    "market": "GBPNZD",
    "side": "buy",
    "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-17T13:01+00:00",
+   "market": "GBPAUD",
+   "side": "buy",
+   "alert": "approaching"
+  },
+  {
+   "time": "2026-12-17T13:03+00:00",
+   "market": "GBPNZD",
+   "side": "buy",
+   "alert": "in_zone"
   }
  ],
- "watch_sig": "EURGBP:buy:2|Germany 40:sell:3|Step Index 200:sell:2|Volatility 50 Index:buy:6|Volatility 75 Index:buy:2",
- "watch_at": "2026-12-17 10:01:55.589226+00:00"
+ "watch_sig": "EURGBP:buy:2|Germany 40:sell:2|Step Index 200:sell:2|Volatility 75 Index:buy:2",
+ "watch_at": "2026-12-17 13:03:05.624188+00:00"
 }
