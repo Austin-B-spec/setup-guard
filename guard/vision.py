@@ -27,7 +27,9 @@ matplotlib.use("Agg")
 import mplfinance as mpf  # noqa: E402
 
 MODEL = "claude-opus-5-5"
-GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]  # all free tier
+# Keep only current, documented model IDs. Gemini 2.5 Flash-Lite is no longer
+# generally available to new projects and caused a misleading 404 fallback.
+GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
 LAST_ERROR = None  # why the last check gave no answer (never holds the key)
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 FRAMES = (("D1", "Daily", 90), ("H4", "4-hour", 120), ("H1", "1-hour", 120), ("M15", "15-minute", 120))
@@ -177,9 +179,16 @@ def _ask_gemini(images, ask, models=None, timeout=90):
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 out = json.loads(resp.read())
         except urllib.error.HTTPError as e:
-            # model gone or busy / free limit hit -> try the next free model
+            # Preserve Google's short error detail so quota, permission, and
+            # capacity failures are distinguishable in the test report.
             global LAST_ERROR
-            LAST_ERROR = f"{model} answered {e.code}"
+            detail = ""
+            try:
+                payload = json.loads(e.read().decode("utf-8", errors="replace"))
+                detail = str((payload.get("error") or {}).get("message") or "")
+            except (ValueError, AttributeError):
+                pass
+            LAST_ERROR = f"{model} answered {e.code}" + (f": {detail[:180]}" if detail else "")
             print(f"chart check: {LAST_ERROR}")
             continue
         except (urllib.error.URLError, TimeoutError, OSError) as e:
@@ -263,3 +272,4 @@ def self_test(results, folder, provider=None, gemini_model=None):
         return (f"👁 Chart check works: {v['by']} looked at the {r['name']} charts - "
                 f"{v['verdict'].upper()}: {v['summary']}")
     return f"👁 Chart check did NOT work: {LAST_ERROR or 'no answer'}"
+
