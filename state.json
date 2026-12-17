@@ -146,7 +146,9 @@
   "GBPAUD|buy|1.98053|1.97791|approaching|",
   "GBPNZD|buy|2.39355|2.38939|in_zone|2026-12-17 12:00:00+00:00",
   "AUDUSD|sell|0.64378|0.64347|in_zone|2026-12-17 13:00:00+00:00",
-  "AUDCAD|sell|0.92955|0.92885|in_zone|2026-12-17 13:00:00+00:00"
+  "AUDCAD|sell|0.92955|0.92885|in_zone|2026-12-17 13:00:00+00:00",
+  "GBPUSD|sell|1.28392|1.28248|new_zone|",
+  "GBPAUD|buy|1.98053|1.97791|in_zone|2026-12-17 15:30:00+00:00"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -697,8 +699,20 @@
    "market": "AUDCAD",
    "side": "sell",
    "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T16:01+00:00",
+   "market": "GBPUSD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-17T16:01+00:00",
+   "market": "GBPAUD",
+   "side": "buy",
+   "alert": "in_zone"
   }
  ],
- "watch_sig": "EURGBP:buy:2|Germany 40:sell:2|Step Index 200:sell:2|Volatility 75 Index:buy:2",
- "watch_at": "2026-12-17 13:03:05.624188+00:00"
+ "watch_sig": "EURGBP:buy:2|Germany 40:sell:3|Step Index 200:sell:2|Volatility 50 Index:buy:4|Volatility 75 Index:buy:2",
+ "watch_at": "2026-12-17 16:01:54.994075+00:00"
 }
