@@ -124,7 +124,14 @@
   "AUDNZD|sell|1.21735|1.21546|new_zone|",
   "EURGBP|buy|0.83463|0.83257|new_zone|",
   "EURCHF|buy|0.92779|0.92647|new_zone|",
-  "EURNZD|buy|2.00448|2.00260|approaching|"
+  "EURNZD|buy|2.00448|2.00260|approaching|",
+  "GBPUSD|sell|1.28392|1.28248|new_zone|",
+  "AUDUSD|sell|0.64378|0.64347|in_zone|2026-12-17 13:00:00+00:00",
+  "NZDUSD|sell|0.53669|0.53547|approaching|",
+  "AUDCAD|sell|0.92955|0.92885|in_zone|2026-12-17 13:00:00+00:00",
+  "GBPCAD|sell|1.86712|1.86265|new_zone|",
+  "EURCAD|sell|1.55569|1.55345|new_zone|",
+  "EURCHF|buy|0.92779|0.92647|approaching|"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -543,8 +550,50 @@
    "market": "EURNZD",
    "side": "buy",
    "alert": "approaching"
+  },
+  {
+   "time": "2026-12-17T19:12+00:00",
+   "market": "GBPUSD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-17T19:13+00:00",
+   "market": "AUDUSD",
+   "side": "sell",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T19:13+00:00",
+   "market": "NZDUSD",
+   "side": "sell",
+   "alert": "approaching"
+  },
+  {
+   "time": "2026-12-17T19:15+00:00",
+   "market": "AUDCAD",
+   "side": "sell",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T19:15+00:00",
+   "market": "GBPCAD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-17T19:15+00:00",
+   "market": "EURCAD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-17T19:15+00:00",
+   "market": "EURCHF",
+   "side": "buy",
+   "alert": "approaching"
   }
  ],
- "watch_sig": "GBPNZD:sell:2|Volatility 50 Index:sell:2",
- "watch_at": "2026-12-16 10:52:05.726931+00:00"
+ "watch_sig": "Germany 40:sell:3|UK 100:sell:2|US Tech 100:buy:2|XAUUSD:sell:4",
+ "watch_at": "2026-12-17 19:15:29.434817+00:00"
 }
