@@ -39,10 +39,52 @@ def pivots(df: pd.DataFrame, n: int = 2):
     return highs, lows
 
 
-def bos_events(df: pd.DataFrame, n: int = 2):
+def external_pivots(df: pd.DataFrame, n: int = 2, min_leg_atr: float = 1.0):
+    """Filter local pivots to meaningful external swings.
+
+    A candidate high must be at least ``min_leg_atr`` ATR above the nearest
+    preceding pivot low; a candidate low must be that far below the preceding
+    pivot high. Smaller counter-swings stay available through ``pivots`` for
+    internal liquidity, but do not redefine the higher-timeframe trend/range.
+    This is a relative swing-size filter, not a price prediction.
+    """
+    highs, lows = pivots(df, n)
+    if not highs or not lows:
+        return [], []
+    h, l = df["high"].to_numpy(), df["low"].to_numpy()
+    threshold = max(atr(df, 14) * float(min_leg_atr), 1e-12)
+    # A pivot is external only when price has delivered away from it by a
+    # meaningful amount before another pivot in that same direction appears.
+    # This rejects tiny zigzags like the user's circled 4H sequence while
+    # retaining all raw pivots for internal-liquidity analysis.
+    ext_highs = []
+    for i in highs:
+        prior_lows = [k for k in lows if k < i]
+        following_lows = [k for k in lows if k > i]
+        anchor = l[prior_lows[-1]] if prior_lows else None
+        if anchor is not None and h[i] - anchor >= threshold:
+            ext_highs.append(i)
+        if following_lows and h[i] - min(l[k] for k in following_lows) >= threshold:
+            ext_highs.append(i)
+    ext_lows = []
+    for i in lows:
+        prior_highs = [k for k in highs if k < i]
+        following_highs = [k for k in highs if k > i]
+        anchor = h[prior_highs[-1]] if prior_highs else None
+        if anchor is not None and anchor - l[i] >= threshold:
+            ext_lows.append(i)
+        if following_highs and max(h[k] for k in following_highs) - l[i] >= threshold:
+            ext_lows.append(i)
+    ext_highs = sorted(set(ext_highs))
+    ext_lows = sorted(set(ext_lows))
+    return ext_highs, ext_lows
+
+
+def bos_events(df: pd.DataFrame, n: int = 2, *, external: bool = False,
+               min_leg_atr: float = 1.0):
     """Every break of structure, counted only when a candle BODY closes beyond
     a confirmed swing. Wick-only breaks are ignored (they are inducement)."""
-    highs, lows = pivots(df, n)
+    highs, lows = (external_pivots(df, n, min_leg_atr) if external else pivots(df, n))
     h, l, c = df["high"].to_numpy(), df["low"].to_numpy(), df["close"].to_numpy()
     events, act_h, act_l = [], [], []
     hp = lp = 0
@@ -131,5 +173,6 @@ def last_bullish_candle(df: pd.DataFrame, at: int, back: int = 6) -> int:
     return at
 
 
-__all__ = ["Bos", "mirror", "pivots", "bos_events", "trend_bias", "trend_from_streak", "atr",
+__all__ = ["Bos", "mirror", "pivots", "external_pivots", "bos_events", "trend_bias", "trend_from_streak", "atr",
            "bearish_fvgs", "last_bullish_candle", "np"]
+
