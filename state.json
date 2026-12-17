@@ -573,6 +573,6 @@
    "alert": "in_zone"
   }
  ],
- "watch_sig": "EURGBP:buy:2|Germany 40:sell:2|Step Index 200:sell:2|Volatility 50 Index:buy:3|Volatility 75 Index:buy:3",
- "watch_at": "2026-12-16 21:02:46.670974+00:00"
+ "watch_sig": "EURGBP:buy:2|Step Index 200:sell:2|Volatility 50 Index:buy:3|Volatility 75 Index:buy:3",
+ "watch_at": "2026-12-17 00:01:29.874616+00:00"
 }
