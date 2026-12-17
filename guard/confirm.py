@@ -146,8 +146,12 @@ def _sell_confirm(m: pd.DataFrame, zone_top: float, zone_bottom: float, atr_h4: 
                 formed = q + 1
             else:
                 ob = last_bullish_candle(m, y, back=4)
+                if float(m["close"].iloc[ob]) <= float(m["open"].iloc[ob]):
+                    out.update(step=8)
+                    out["notes"].append("CISD is confirmed, but no valid opposing candle or FVG formed an entry block")
+                    return out
                 block = {"type": "order block", "bottom": float(L[ob]),
-                         "top": float(max(H[ob], H[y])), "time": _t(m, ob)}
+                         "top": float(H[ob]), "time": _t(m, ob)}
                 formed = z
             out.update(step=9, entry_block=block, entry=(block["bottom"] + block["top"]) / 2)
             after = range(max(z, formed) + 1, N)
@@ -186,3 +190,4 @@ def confirm(direction: str, m15: pd.DataFrame, poi: dict, n: int = 2) -> dict:
         b = r["entry_block"]
         b["bottom"], b["top"] = -b["top"], -b["bottom"]
     return r
+
