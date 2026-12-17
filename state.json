@@ -151,7 +151,10 @@
   "GBPAUD|buy|1.98053|1.97791|in_zone|2026-12-17 15:30:00+00:00",
   "XAUUSD|sell|3689.64000|3649.97000|in_zone|2026-12-16 20:00:00+00:00",
   "NZDUSD|sell|0.53595|0.53524|approaching|",
-  "GBPCHF|buy|1.11100|1.10977|invalidated"
+  "GBPCHF|buy|1.11100|1.10977|invalidated",
+  "GBPUSD|sell|1.28392|1.28248|approaching|",
+  "AUDUSD|sell|0.64626|0.64515|approaching|",
+  "AUDCAD|sell|0.93214|0.93076|in_zone|2026-12-17 18:15:00+00:00"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -726,6 +729,24 @@
    "market": "NZDUSD",
    "side": "sell",
    "alert": "approaching"
+  },
+  {
+   "time": "2026-12-17T20:01+00:00",
+   "market": "GBPUSD",
+   "side": "sell",
+   "alert": "approaching"
+  },
+  {
+   "time": "2026-12-17T20:01+00:00",
+   "market": "AUDUSD",
+   "side": "sell",
+   "alert": "approaching"
+  },
+  {
+   "time": "2026-12-17T20:03+00:00",
+   "market": "AUDCAD",
+   "side": "sell",
+   "alert": "in_zone"
   }
  ],
  "watch_sig": "EURGBP:buy:2|Germany 40:sell:4|Step Index 200:sell:2|Volatility 50 Index:buy:4|Volatility 75 Index:buy:2",
