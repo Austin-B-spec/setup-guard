@@ -37,18 +37,21 @@ FRAMES = (("D1", "Daily", 90), ("H4", "4-hour", 120), ("H1", "1-hour", 120), ("M
 RULES = """You are checking a trade idea against Varis The Trader's top-down analysis.
 His rules, in order:
 1. Daily: identify the last leg of Daily price action. This is higher-timeframe context.
-2. 4-hour: read the latest clear structure and check whether it agrees with the Daily
-   last leg. Count breaks only when a candle BODY closes past a confirmed swing; a wick
-   is not a break. If 4H structure is unclear, use 6H, then 8H. Do not change timeframe
-   merely because no POI was found.
-3. Mark the latest break of structure on the selected structure timeframe. The current
-   trading range is the high that led to that break through the low after it (reverse
-   for buys). Structure aligned with the Daily last leg is higher-confluence; disagreement
-   is lower-confluence.
-4. POI = the 4H order block that led to the break, refined on 1H when a contained 1H
-   order block exists. Do not refine below 1H. A nearby small 1H fair value gap may join
-   the refined OB; do not merge a 4H gap into the OB zone.
-5. True trading range = from the high that caused the most recent break of structure
+2. 4-hour: read EXTERNAL structure and check whether it agrees with Daily direction.
+   Ignore small internal swings inside the active external swing range. Count an external
+   break only when a candle BODY closes past a confirmed external swing; a wick is not a
+   break. If 4H structure is unclear, use 6H, then 8H. Do not change timeframe merely
+   because no POI was found. Do not call directional alignment a measured probability.
+3. Mark the latest external break of structure on the selected structure timeframe. The
+   current trading range is the external pullback high that led to that break through the
+   post-break low (reverse for buys). Do not use a small internal pullback as the range
+   origin or BOS-origin liquidity level.
+4. POI source stays 4H: find the last opposing 4H candle that caused the external break.
+   Keep the order-block candle separate from the range-origin swing. If the 4H candle
+   zone is broad, refine it on 1H; never use a POI below 1H. If a required 1H refinement
+   cannot be identified, do not present the broad parent as a valid entry POI. A nearby
+   small 1H fair value gap may join the refined OB; do not merge a 4H gap into the OB zone.
+5. True trading range = from the external high that caused the most recent break of structure
    to the low made after it (reverse for buys). Sells only from the PREMIUM half (above
    50%), buys only from the DISCOUNT half. The range high (low for buys) is the
    invalidation point; the range low (high for buys) is the draw on liquidity / final target.
@@ -96,7 +99,7 @@ def _frame(df, title, path, poi, extra_lines, bars):
     return path
 
 
-def draw_frames(name, direction, frames, poi, plan, folder):
+def draw_frames(name, direction, frames, poi, plan, folder, structure_tf="H4"):
     """Four PNGs: Daily, 4H, 1H, 15m. Orange box = POI. Grey = true trading range
     high/low, purple = its 50% line. On the 15m: blue entry, red stop, green targets."""
     rng = [(poi.get("range_high"), "#7f7f7f"), (poi.get("range_low"), "#7f7f7f"),
@@ -106,7 +109,10 @@ def draw_frames(name, direction, frames, poi, plan, folder):
         trade = [(plan.get("entry"), "#1f77b4"), (plan.get("stop"), "#d62728"),
                  (plan.get("t1"), "#2ca02c"), (plan.get("t2"), "#2ca02c")]
     paths = []
-    for tf, label, bars in FRAMES:
+    frame_specs = list(FRAMES)
+    if structure_tf in ("H6", "H8"):
+        frame_specs.insert(2, (structure_tf, "6-hour structure" if structure_tf == "H6" else "8-hour structure", 120))
+    for tf, label, bars in frame_specs:
         df = frames.get(tf)
         if df is None or df.empty:
             continue
@@ -119,7 +125,7 @@ def draw_frames(name, direction, frames, poi, plan, folder):
 
 def _content(name, direction, frames, poi, plan, trend, folder):
     """The 4 chart pictures plus what the bot computed, as (label, png_bytes) and text."""
-    paths = draw_frames(name, direction, frames, poi, plan, folder)
+    paths = draw_frames(name, direction, frames, poi, plan, folder, trend.get("structure_tf") or "H4")
     images = []
     for label, p in paths:
         with open(p, "rb") as f:
@@ -129,17 +135,24 @@ def _content(name, direction, frames, poi, plan, trend, folder):
         "daily_last_leg": trend.get("daily_direction"),
         "structure": trend.get("structure"), "structure_timeframe": trend.get("structure_tf"),
         "last_bos_level": poi.get("bos_level"), "last_bos_time": poi.get("bos_time"),
+        "bos_origin_level": poi.get("origin_level"),
+        "order_block_time": poi.get("parent_ob_time"),
+        "order_block_parent_height": poi.get("parent_height"),
         "poi_timeframe": poi.get("poi_tf"), "small_1h_fvg_merged": poi.get("fvg_merged"),
         "poi_zone": [poi.get("bottom"), poi.get("top")],
         "true_trading_range": [poi.get("range_low"), poi.get("range_high")],
         "draw_on_liquidity": poi.get("draw"),
         "plan": {k: plan.get(k) for k in ("entry", "stop", "tp", "t2", "rr_tp", "rr2")} if plan else None,
     }
-    ask = ("Orange box = the zone the bot found. Grey dashed = true trading range high/low, "
+    ask = ("Orange box = the 4H order block or its 1H refinement. Grey dashed = external "
+           "trading range high/low, "
            "purple = its 50% line. On the 15-minute chart: blue = entry, red = stop, green = targets.\n"
            f"What the bot computed: {json.dumps(facts)}\n"
            "Look at the charts yourself. Does this idea really follow Varis's rules, and do the "
-           "drawn levels sit where a trader would put them? Say 'take' only if every rule holds. "
+           "drawn levels sit where a trader would put them? Check that the swing is external, "
+           "that small internal pullbacks have not moved the BOS/range origin, and that the POI "
+           "is the origin order block rather than the middle of an impulse. Say 'take' only if "
+           "every rule holds. "
            "Keep the summary to two short plain sentences.")
     return images, ask
 
