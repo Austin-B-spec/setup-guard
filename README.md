@@ -15,8 +15,8 @@ It never places trades. It only watches and tells you.
 | Rule | What the guard looks for | Timeframe |
 |---|---|---|
 | 1 | Identify the last Daily price-action leg as higher-timeframe context. | Daily |
-| 2 | Read the latest clear structure and check alignment with the Daily leg. Breaks require a **body close** beyond a confirmed swing. Use 6H, then 8H only if 4H structure is unclear. | 4H (6H/8H fallback) |
-| 3 | Mark the latest BOS on the selected structure timeframe and define the current trading range from its origin swing through the low/high made after the break. | 4H (6H/8H fallback) |
+| 2 | Read external structure and check alignment with the Daily leg. Ignore small internal swings. Breaks require a **body close** beyond a confirmed external swing. Use 6H, then 8H only if 4H structure is unclear. | 4H (6H/8H fallback) |
+| 3 | Mark the latest external BOS on the selected structure timeframe and define the current trading range from its origin swing through the low/high made after the break. | 4H (6H/8H fallback) |
 | 4 | Find the 4H order block that led to the break. Refine to a contained 1H order block when available; a small, nearby 1H FVG may join only during that refinement. Never refine below 1H. | 4H → 1H |
 | 5 | Price returns into the zone. | 15m |
 | 6 | Liquidity sweep, then validation of the move that fed the sweep. | 15m |
@@ -39,8 +39,8 @@ It never places trades. It only watches and tells you.
 - **Every zone:** the bot lists every POI inside the last break-of-structure leg,
   nearest to price first. It watches the nearest one for the confirmation. If price breaks through a
   zone with no confirmation, it moves on to the next zone and tells you.
-- **Timeframes:** Daily for direction, 4-hour for structure and zones, 1-hour to
-  sharpen the zone, 15-minute for the confirmation.
+- **Timeframes:** Daily for direction, 4-hour for external structure and zone source,
+  1-hour to sharpen the zone, 15-minute for the confirmation.
 - **6-hour and 8-hour:** used only when the 4-hour has no clear structure. They are
   built from 1-hour candles, so every price source gives the same charts.
 - **30-minute:** after price reaches the zone, the sweep can show on the 15-minute or
@@ -211,3 +211,4 @@ Edit `config.yml` on GitHub (pencil icon):
   always confirm on your chart before acting.
 - On a $100 account, gold's smallest lot usually risks far more than 2%; the
   READY message warns you when that happens.
+
