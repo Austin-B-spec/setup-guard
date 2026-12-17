@@ -96,6 +96,7 @@ async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
     if age > pd.Timedelta(hours=3):
         return [{"name": name, "status": "market closed"}]
     d1, h4, h1, m15 = (closed(data[t]) for t in ("D1", "H4", "H1", "M15"))
+    structure_frame, structure_tf = h4, "H4"
     price = float(m15_all["close"].iloc[-1])
 
     # Use 4H structure when it is clear. Try 6H, then 8H only when the prior
@@ -105,15 +106,16 @@ async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
         if frame is None:
             frame = closed(resample(data["H1"], tf))
         t = read_trend(d1, frame)
-        t["source"], t["zone_tf"] = source, tf
+        t["source"], t["zone_tf"] = source, "H4"
         t["structure_tf"] = tf
         if trend is None:
             trend = t
         if not t.get("structure_clear") or t.get("choppy"):
             continue
         trend = t
-        h4 = frame
-        zone, broken, nxt = pick_zone(find_pois(t["direction"], d1, frame, h1))
+        structure_frame, structure_tf = frame, tf
+        zone, broken, nxt = pick_zone(find_pois(
+            t["direction"], d1, h4, h1, structure_df=frame, structure_tf=tf))
         if zone:
             picked = (zone, broken, nxt)
         # A clear read on this timeframe wins, even when it has no usable POI.
@@ -128,13 +130,15 @@ async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
                           if nxt else None)
         zones.append((trend["direction"], p))
     elif trend["bias"] and not trend["choppy"]:
-        p = find_poi(trend["direction"], d1, h4, h1)  # show why the 4-hour zone fails
+        p = find_poi(trend["direction"], d1, h4, h1,
+                     structure_df=structure_frame, structure_tf=structure_tf)
         if p:
             p["source"] = "auto"
             zones.append((trend["direction"], p))
     for z in (cfg.get("manual_zones") or {}).get(name, []):
         mz = check_manual_zone(z["direction"], z, h4)
-        auto = find_poi(z["direction"], d1, h4, h1)
+        auto = find_poi(z["direction"], d1, h4, h1,
+                        structure_df=structure_frame, structure_tf=structure_tf)
         if auto:  # borrow targets from the auto read when you didn't set them
             mz["draw"] = mz["draw"] if mz["draw"] is not None else auto["draw"]
             mz["bos_level"] = mz["bos_level"] or auto["bos_level"]
@@ -148,12 +152,13 @@ async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
     if not zones:
         reason = ("market is choppy, no clear trend" if trend["choppy"]
                   else "no clear trend or no valid zone")
-        liquidity = analyze_liquidity(d1, h4, h1, m15, trend, current_price=price)
+        liquidity = analyze_liquidity(d1, structure_frame, h1, m15, trend, current_price=price)
         return [{"name": name, "status": "SKIP", "reason": reason, "trend": trend,
                  "price": price, "price_source": source, "liquidity": liquidity}]
 
     for direction, poi in zones:
-        poi["structure_tf"] = trend.get("structure_tf") or trend.get("zone_tf")
+        poi["structure_tf"] = trend.get("structure_tf") or structure_tf
+        poi["zone_tf"] = "H4"
         poi["bos_tf"] = poi["structure_tf"]
         poi["direction"] = direction
         conf = {"step": 0, "notes": []}
@@ -166,8 +171,9 @@ async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
                 conf, conf["tf"] = c30, "M30"
         r = {"name": name, "code": code or name, "direction": direction, "trend": trend, "poi": poi,
              "conf": conf, "price": price, "m15": m15_all,
-             "frames": {"D1": d1, "H4": h4, "H1": h1, "M15": m15_all}}
-        r["liquidity"] = analyze_liquidity(d1, h4, h1, m15, trend, poi, current_price=price)
+             "frames": {"D1": d1, "H4": h4, "H1": h1, "M15": m15_all,
+                        structure_tf: structure_frame}}
+        r["liquidity"] = analyze_liquidity(d1, structure_frame, h1, m15, trend, poi, current_price=price)
         failed = [k for k, ok in poi["checks"].items() if not ok]
         r["valid"] = poi["valid"] and not poi["dead"]
         r["status"] = "SKIP" if not r["valid"] else verdict(conf["step"])
@@ -177,10 +183,10 @@ async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
             r["reason"] = "zone isn't valid: " + zone_problems(poi["checks"])
         elif cfg.get("only_high_probability") and trend.get("trend") and not trend.get("aligned"):
             r["valid"], r["status"] = False, "SKIP"
-            r["reason"] = "low probability: structure and trend disagree"
+            r["reason"] = "lower confluence: Daily direction and higher-timeframe structure disagree"
         if conf["step"] >= 9:
             spec = (cfg.get("contract_specs") or {}).get(name, {})
-            r["plan"] = build_plan(direction, conf, poi, h4, spec, cfg["account"],
+            r["plan"] = build_plan(direction, conf, poi, structure_frame, spec, cfg["account"],
                                    cfg.get("min_reward_risk", 3))
             if r["plan"]["weak"]:  # your smallest reward is 3x the risk: no READY under that
                 r["valid"], r["status"] = False, "SKIP"
@@ -304,12 +310,14 @@ def message(r, kind, tz="Africa/Lagos"):
     # block 1: what it is
     top = [title]
     if t.get("trend"):
-        top.append("✅ High probability" if t.get("aligned") else
-                   f"⚠️ Low probability (structure {t.get('structure')}, trend {t['trend']})")
+        top.append("✅ Daily direction and structure align" if t.get("aligned") else
+                   f"⚠️ Daily direction and structure disagree (structure {t.get('structure')}, Daily {t.get('trend')})")
     # block 2: the zone and what to wait for
     kind_name = p.get("kind", "zone").replace("order block (extreme)", "extreme order block")
     poi_tf = p.get("poi_tf") or "H4"
-    zone_path = f"{tfname.get(t.get('zone_tf'), '4H')} → {poi_tf} POI"
+    structure_tf = t.get("structure_tf") or "H4"
+    zone_path = (f"{tfname.get(structure_tf, '4H')} structure → {poi_tf} POI"
+                 if structure_tf != "H4" else f"{poi_tf} POI")
     where = [f"📍 POI zone: {zone} · {kind_name} · {zone_path}",
              f"Price now: {fmt(ref)}"]
     if p.get("of"):
@@ -336,7 +344,9 @@ def message(r, kind, tz="Africa/Lagos"):
         if ll:
             trade.append(ll)
     elif step >= 8:
-        h4 = (r.get("frames") or {}).get("H4")
+        frames = r.get("frames") or {}
+        structure_tf = (r.get("trend") or {}).get("structure_tf") or "H4"
+        h4 = frames.get(structure_tf, frames.get("H4"))
         spread = ((r.get("spec") or {}).get("spread")) or 0
         pv = planned_levels(r["direction"], p, h4, spread)
         if pv:
@@ -411,8 +421,8 @@ def message(r, kind, tz="Africa/Lagos"):
     if p.get("broken_before"):
         k = p["broken_before"]
         notes.append(f"ℹ️ Price broke through {k} nearer zone{'s' if k > 1 else ''} with no confirmation")
-    if t.get("zone_tf") in ("H6", "H8"):
-        notes.append(f"ℹ️ The 4H had no clear structure, so this zone is from the {tfname[t['zone_tf']]}")
+    if structure_tf in ("H6", "H8"):
+        notes.append(f"ℹ️ 4H structure was unclear; using {tfname[structure_tf]} for structure. POI remains {poi_tf}.")
     if (r.get("conf") or {}).get("tf") == "M30":
         notes.append("ℹ️ The sweep showed on the 30-minute chart")
     if p.get("tapped_before"):
@@ -462,8 +472,14 @@ def _status_line(r):
     return line
 
 
-def high_probability(r):
+def daily_structure_aligned(r):
+    """Confluence label only; this is not a measured trade probability."""
     return bool(r["trend"].get("aligned"))
+
+
+def high_probability(r):
+    """Backward-compatible name for the Daily/structure alignment filter."""
+    return daily_structure_aligned(r)
 
 
 def watch_lists(results):
@@ -471,8 +487,8 @@ def watch_lists(results):
     live = [r for r in results if "conf" in r and r.get("valid") and r["status"] != "SKIP"
             and not r["poi"]["dead"]]
     live.sort(key=lambda r: (-r["conf"]["step"], not r["poi"].get("swept_liquidity")))
-    hp = [r for r in live if high_probability(r)]
-    watch = [r for r in live if not high_probability(r) and r["conf"]["step"] >= 2]
+    hp = [r for r in live if daily_structure_aligned(r)]
+    watch = [r for r in live if not daily_structure_aligned(r) and r["conf"]["step"] >= 2]
     return hp, watch
 
 
@@ -480,7 +496,7 @@ def summary(results, unresolved, tz="Africa/Lagos"):
     hp, watch = watch_lists(results)
     closed_mk = [r["name"] for r in results if r.get("status") == "market closed"]
     out = [f"📊 Setup Guard · {now_local(tz)}"]
-    out.append("✅ HIGH PROBABILITY\n\n" + ("\n\n".join(_status_line(r) for r in hp)
+    out.append("✅ DAILY + STRUCTURE ALIGNED\n\n" + ("\n\n".join(_status_line(r) for r in hp)
                                           if hp else "None right now."))
     if watch:
         out.append("👀 WORTH WATCHING (not ready yet)\n\n" + "\n\n".join(_status_line(r) for r in watch[:8]))
@@ -507,7 +523,7 @@ def watch_digest(results):
         return None, ""
     sig = "|".join(sorted(f"{r['name']}:{r['direction']}:{r['conf']['step']}" for r in watch))
     text = ("👀 Worth watching (not ready yet)\n\n" + "\n\n".join(_status_line(r) for r in watch)
-            + "\n\nThese aren't high probability yet. No alert comes for them unless that changes.")
+            + "\n\nDaily direction and structure do not align yet. These are watch-only, not entry signals.")
     return text, sig
 
 
@@ -582,8 +598,8 @@ async def run(test=False):
                     sent.add(f"{key}|invalidated"); sent_list.append(f"{key}|invalidated")
             continue
         kind = alert_for(r)
-        if cfg.get("alerts_high_probability_only", True) and not high_probability(r):
-            continue  # only high probability setups get their own alert
+        if cfg.get("alerts_high_probability_only", True) and not daily_structure_aligned(r):
+            continue  # legacy setting: only Daily/structure-aligned setups get their own alert
         visit = r["conf"].get("t0", "")
         tag = f"{key}|{kind}|{visit}"
         if not kind or tag in sent or not cfg["alerts"].get(kind):
@@ -666,3 +682,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
