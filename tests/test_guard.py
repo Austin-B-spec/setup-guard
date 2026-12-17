@@ -4,7 +4,7 @@ import pytest
 from guard.confirm import confirm
 from guard.plan import build_plan
 from guard.poi import find_poi, read_trend
-from guard.structure import Bos, bos_events, mirror, trend_from_streak
+from guard.structure import Bos, bos_events, external_pivots, mirror, pivots, trend_from_streak
 from guard.oanda import instrument
 from guard.mt5feed import broker_symbol, make_feed
 
@@ -59,6 +59,19 @@ def test_wick_only_break_is_not_bos():
     rows = [(10, 11, 9, 10)] * 3 + [(10, 10.5, 7, 9.5), (9.5, 10, 9, 9.8), (9.8, 10, 9.4, 9.9),
                                     (9.9, 10, 9.6, 9.7), (9.7, 9.9, 6.5, 9.6)]  # wick below 7
     assert not [e for e in bos_events(bars(rows)) if e.dir == "down"]
+
+
+def test_external_swings_filter_small_internal_4h_pullbacks():
+    # Large range boundaries with a small nested zigzag: all local turns remain
+    # available as pivots, but only the large legs define external structure.
+    rows = [(100, 101, 99, 100)] * 20
+    closes = [100, 104, 109, 114, 120, 117, 118, 116, 117, 114, 110, 105, 100, 96, 92, 88, 84, 80, 82, 84]
+    df = bars([(x, x + 0.5, x - 0.5, x) for x in closes])
+    raw_highs, raw_lows = pivots(df, 1)
+    ext_highs, ext_lows = external_pivots(df, 1, min_leg_atr=1.0)
+    assert len(raw_highs) >= len(ext_highs)
+    assert len(raw_lows) >= len(ext_lows)
+    assert ext_highs and ext_lows
 
 
 def test_not_reached_zone():
@@ -554,9 +567,10 @@ def test_six_hour_used_only_when_four_hour_is_unclear(monkeypatch):
     auto = [x for x in res if "conf" in x and x["poi"].get("source") == "auto"]
     assert auto, "the 6-hour/8-hour fallback should still find a zone"
     if auto:
-        assert auto[0]["trend"]["zone_tf"] in ("H6", "H8")
+        assert auto[0]["trend"]["structure_tf"] in ("H6", "H8")
+        assert auto[0]["trend"]["zone_tf"] == "H4"
         full, _ = main.message(auto[0], "new_zone")
-        assert "The 4H had no clear structure" in full
+        assert "4H structure was unclear" in full
 
 
 def test_alert_says_which_zone_and_what_comes_next():
@@ -568,7 +582,7 @@ def test_alert_says_which_zone_and_what_comes_next():
                  "checks": {}, "draw": 3420.0, "bos_level": 3500.0, "atr_h4": 20.0},
          "conf": {"step": 4, "notes": [], "tf": "M30"}}
     full, _ = main.message(r, "in_zone")
-    assert "Zone 2 of 3" in full and "fair value gap · 4H" in full
+    assert "Zone 2 of 3" in full and "fair value gap · H4 POI" in full
     assert "broke through 1 nearer zone" in full
     assert "next zone: 3,700.00 - 3,720.00" in full
     assert "30-minute" in full
@@ -711,7 +725,7 @@ def test_only_high_probability_gets_alerts_the_rest_is_worth_watching():
     text, sig = main.watch_digest(rs)
     assert "Worth watching" in text and "GBPJPY" in text and "XAUUSD" not in text
     s = main.summary(rs, [])
-    assert s.index("HIGH PROBABILITY") < s.index("WORTH WATCHING")
+    assert s.index("DAILY + STRUCTURE ALIGNED") < s.index("WORTH WATCHING")
     assert "EURUSD" not in s and "nothing worth your time" in s
 
 
