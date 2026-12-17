@@ -41,6 +41,9 @@ def build(results, summary_text=""):
                 "current_range": {"low": _r(p.get("range_low")),
                                   "high": _r(p.get("range_high")),
                                   "equilibrium": _r(p.get("range_eq"))},
+                "daily_structure_aligned": bool(t.get("aligned")),
+                # Kept for existing chat clients; this flag has always meant
+                # directional alignment, not a statistically measured chance.
                 "high_probability": bool(t.get("aligned")),
                 "zone_broke": bool(p.get("dead")), "valid": bool(r.get("valid")),
             })
@@ -48,7 +51,9 @@ def build(results, summary_text=""):
             if pl:
                 item["trade"] = {k: _r(pl.get(k)) for k in ("entry", "stop", "tp", "rr_tp")}
             else:
-                pv = planned_levels(r["direction"], p, (r.get("frames") or {}).get("H4"))
+                frames = r.get("frames") or {}
+                structure = (r.get("trend") or {}).get("structure_tf") or "H4"
+                pv = planned_levels(r["direction"], p, frames.get(structure, frames.get("H4")))
                 if pv:
                     item["planned"] = {k: _r(pv.get(k)) for k in ("stop", "tp", "rr_tp")}
             v = r.get("vision")
@@ -62,3 +67,4 @@ def build(results, summary_text=""):
 def write(path, results, summary_text=""):
     with open(path, "w") as f:
         json.dump(build(results, summary_text), f, indent=1)
+
