@@ -154,7 +154,8 @@
   "GBPCHF|buy|1.11100|1.10977|invalidated",
   "GBPUSD|sell|1.28392|1.28248|approaching|",
   "AUDUSD|sell|0.64626|0.64515|approaching|",
-  "AUDCAD|sell|0.93214|0.93076|in_zone|2026-12-17 18:15:00+00:00"
+  "AUDCAD|sell|0.93214|0.93076|in_zone|2026-12-17 18:15:00+00:00",
+  "AUDUSD|sell|0.64626|0.64515|in_zone|2026-12-17 20:30:00+00:00"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -745,6 +746,12 @@
   {
    "time": "2026-12-17T20:03+00:00",
    "market": "AUDCAD",
+   "side": "sell",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T21:01+00:00",
+   "market": "AUDUSD",
    "side": "sell",
    "alert": "in_zone"
   }
