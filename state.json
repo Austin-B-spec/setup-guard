@@ -728,6 +728,6 @@
    "alert": "approaching"
   }
  ],
- "watch_sig": "EURGBP:buy:2|Germany 40:sell:3|Step Index 200:sell:2|Volatility 50 Index:buy:4|Volatility 75 Index:buy:2",
- "watch_at": "2026-12-17 16:01:54.994075+00:00"
+ "watch_sig": "EURGBP:buy:2|Germany 40:sell:4|Step Index 200:sell:2|Volatility 50 Index:buy:4|Volatility 75 Index:buy:2",
+ "watch_at": "2026-12-17 19:01:43.881205+00:00"
 }
