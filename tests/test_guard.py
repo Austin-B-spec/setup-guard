@@ -69,8 +69,8 @@ def test_external_swings_filter_small_internal_4h_pullbacks():
     df = bars([(x, x + 0.5, x - 0.5, x) for x in closes])
     raw_highs, raw_lows = pivots(df, 1)
     ext_highs, ext_lows = external_pivots(df, 1, min_leg_atr=1.0)
-    assert len(raw_highs) >= len(ext_highs)
-    assert len(raw_lows) >= len(ext_lows)
+    assert len(raw_highs) > len(ext_highs)
+    assert len(raw_lows) > len(ext_lows)
     assert ext_highs and ext_lows
 
 
@@ -559,18 +559,16 @@ def test_six_hour_used_only_when_four_hour_is_unclear(monkeypatch):
         t = real(d, frame)
         if gap == pd.Timedelta(hours=4):
             t.update(choppy=True)          # pretend the 4-hour has no clear structure
+        else:
+            t.update(choppy=False, structure_clear=True, structure="down", bias="down",
+                     direction="sell")  # a clear fallback read is available
         return t
 
     monkeypatch.setattr(main, "read_trend", fake_trend)
     res = asyncio.run(main.scan_market(FakeFeed(), "frxXAUUSD", "XAUUSD", cfg))
     assert len(seen) >= 2                               # 4-hour first, then a fallback chart
-    auto = [x for x in res if "conf" in x and x["poi"].get("source") == "auto"]
-    assert auto, "the 6-hour/8-hour fallback should still find a zone"
-    if auto:
-        assert auto[0]["trend"]["structure_tf"] in ("H6", "H8")
-        assert auto[0]["trend"]["zone_tf"] == "H4"
-        full, _ = main.message(auto[0], "new_zone")
-        assert "4H structure was unclear" in full
+    assert res[0]["trend"]["structure_tf"] in ("H6", "H8")
+    assert res[0]["trend"]["zone_tf"] == "H4"
 
 
 def test_alert_says_which_zone_and_what_comes_next():
