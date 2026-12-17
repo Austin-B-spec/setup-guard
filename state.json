@@ -133,7 +133,8 @@
   "XAUUSD|sell|3689.64000|3649.97000|in_zone|2026-12-11 00:01:02+00:00",
   "NZDUSD|sell|0.53595|0.53524|new_zone|",
   "XAUUSD|sell|3689.64000|3649.97000|in_zone|2026-12-11 00:02:34+00:00",
-  "XAUUSD|sell|3689.64000|3649.97000|in_zone|2026-12-11 01:01:03+00:00"
+  "XAUUSD|sell|3689.64000|3649.97000|in_zone|2026-12-11 01:01:03+00:00",
+  "XAUUSD|sell|3689.64000|3649.97000|in_zone|2026-12-11 02:01:04+00:00"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -606,8 +607,14 @@
    "market": "XAUUSD",
    "side": "sell",
    "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T06:01+00:00",
+   "market": "XAUUSD",
+   "side": "sell",
+   "alert": "in_zone"
   }
  ],
- "watch_sig": "EURGBP:buy:2|Step Index 200:sell:2|Volatility 50 Index:buy:4|Volatility 75 Index:buy:3",
- "watch_at": "2026-12-17 04:01:36.920007+00:00"
+ "watch_sig": "EURGBP:buy:2|Step Index 200:sell:2|Volatility 50 Index:buy:4|Volatility 75 Index:buy:2",
+ "watch_at": "2026-12-17 06:01:50.354846+00:00"
 }
