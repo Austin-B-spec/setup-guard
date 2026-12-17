@@ -42,9 +42,8 @@ def pivots(df: pd.DataFrame, n: int = 2):
 def external_pivots(df: pd.DataFrame, n: int = 2, min_leg_atr: float = 1.0):
     """Filter local pivots to meaningful external swings.
 
-    A candidate high must be at least ``min_leg_atr`` ATR above the nearest
-    preceding pivot low; a candidate low must be that far below the preceding
-    pivot high. Smaller counter-swings stay available through ``pivots`` for
+    Keep alternating pivot pairs only when the move between them is at least
+    ``min_leg_atr`` ATR. Smaller zigzags stay available through ``pivots`` for
     internal liquidity, but do not redefine the higher-timeframe trend/range.
     This is a relative swing-size filter, not a price prediction.
     """
@@ -57,26 +56,16 @@ def external_pivots(df: pd.DataFrame, n: int = 2, min_leg_atr: float = 1.0):
     # meaningful amount before another pivot in that same direction appears.
     # This rejects tiny zigzags like the user's circled 4H sequence while
     # retaining all raw pivots for internal-liquidity analysis.
-    ext_highs = []
-    for i in highs:
-        prior_lows = [k for k in lows if k < i]
-        following_lows = [k for k in lows if k > i]
-        anchor = l[prior_lows[-1]] if prior_lows else None
-        if anchor is not None and h[i] - anchor >= threshold:
-            ext_highs.append(i)
-        if following_lows and h[i] - min(l[k] for k in following_lows) >= threshold:
-            ext_highs.append(i)
-    ext_lows = []
-    for i in lows:
-        prior_highs = [k for k in highs if k < i]
-        following_highs = [k for k in highs if k > i]
-        anchor = h[prior_highs[-1]] if prior_highs else None
-        if anchor is not None and anchor - l[i] >= threshold:
-            ext_lows.append(i)
-        if following_highs and max(h[k] for k in following_highs) - l[i] >= threshold:
-            ext_lows.append(i)
-    ext_highs = sorted(set(ext_highs))
-    ext_lows = sorted(set(ext_lows))
+    sequence = sorted([(i, "H") for i in highs] + [(i, "L") for i in lows])
+    ext_highs, ext_lows = [], []
+    for (i, kind_i), (j, kind_j) in zip(sequence, sequence[1:]):
+        if kind_i == kind_j:
+            continue
+        distance = h[i] - l[j] if kind_i == "H" else h[j] - l[i]
+        if distance >= threshold:
+            (ext_highs if kind_i == "H" else ext_lows).append(i)
+            (ext_lows if kind_j == "L" else ext_highs).append(j)
+    ext_highs, ext_lows = sorted(set(ext_highs)), sorted(set(ext_lows))
     return ext_highs, ext_lows
 
 
