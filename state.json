@@ -131,7 +131,10 @@
   "AUDCAD|sell|0.92955|0.92885|in_zone|2026-12-17 13:00:00+00:00",
   "GBPCAD|sell|1.86712|1.86265|new_zone|",
   "EURCAD|sell|1.55569|1.55345|new_zone|",
-  "EURCHF|buy|0.92779|0.92647|approaching|"
+  "EURCHF|buy|0.92779|0.92647|approaching|",
+  "AUDCAD|sell|0.93168|0.92939|in_zone|2026-12-17 13:00:00+00:00",
+  "EURCAD|sell|1.55569|1.55345|invalidated",
+  "EURCHF|buy|0.92920|0.92749|approaching|"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -592,8 +595,20 @@
    "market": "EURCHF",
    "side": "buy",
    "alert": "approaching"
+  },
+  {
+   "time": "2026-12-17T22:17+00:00",
+   "market": "AUDCAD",
+   "side": "sell",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T22:17+00:00",
+   "market": "EURCHF",
+   "side": "buy",
+   "alert": "approaching"
   }
  ],
- "watch_sig": "Germany 40:sell:3|UK 100:sell:2|US Tech 100:buy:2|XAUUSD:sell:4",
- "watch_at": "2026-12-17 19:15:29.434817+00:00"
+ "watch_sig": "Germany 40:sell:3|UK 100:sell:2|US Tech 100:buy:2|Volatility 50 Index:sell:2",
+ "watch_at": "2026-12-17 22:17:33.205510+00:00"
 }
