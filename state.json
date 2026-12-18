@@ -119,22 +119,52 @@
   "GBPUSD|sell|1.29231|1.29047|new_zone|",
   "AUDUSD|sell|0.65393|0.65311|new_zone|",
   "ETHUSD|sell|1495.50650|1474.20500|new_zone|",
-  "BTCUSD|sell|48699.61900|47871.40700|new_zone|",
-  "EURUSD|sell|1.08384|1.08225|new_zone|",
-  "AUDNZD|sell|1.21735|1.21546|new_zone|",
-  "EURGBP|buy|0.83463|0.83257|new_zone|",
-  "EURCHF|buy|0.92779|0.92647|new_zone|",
-  "EURNZD|buy|2.00448|2.00260|approaching|",
-  "GBPUSD|sell|1.28392|1.28248|new_zone|",
+  "GBPUSD|sell|1.29231|1.29028|new_zone|",
+  "GBPJPY|sell|210.59100|210.26900|new_zone|",
+  "USDCAD|buy|1.43817|1.43723|new_zone|",
+  "GBPUSD|sell|1.29730|1.29085|new_zone|",
+  "AUDCAD|sell|0.92955|0.92885|new_zone|",
+  "GBPCAD|sell|1.86712|1.86482|new_zone|",
+  "GBPCHF|buy|1.11100|1.10977|in_zone|2026-12-16 11:45:00+00:00",
+  "USDCAD|buy|1.44276|1.43961|new_zone|",
+  "USDCHF|buy|0.86959|0.86819|new_zone|",
+  "EURNZD|buy|2.00411|2.00128|in_zone|2026-12-16 20:15:00+00:00",
+  "AUDCAD|sell|0.92955|0.92885|approaching|",
+  "XAUUSD|sell|3689.64000|3649.97000|in_zone|2026-12-11 00:01:02+00:00",
+  "NZDUSD|sell|0.53595|0.53524|new_zone|",
+  "XAUUSD|sell|3689.64000|3649.97000|in_zone|2026-12-11 00:02:34+00:00",
+  "XAUUSD|sell|3689.64000|3649.97000|in_zone|2026-12-11 01:01:03+00:00",
+  "XAUUSD|sell|3689.64000|3649.97000|in_zone|2026-12-11 02:01:04+00:00",
+  "US Tech 100|sell|27001.45000|26701.35000|approaching|",
+  "AUDUSD|sell|0.64378|0.64347|new_zone|",
+  "US Tech 100|sell|27001.45000|26701.35000|in_zone|2026-12-17 09:15:00+00:00",
+  "AUDUSD|sell|0.64378|0.64347|approaching|",
+  "USDCHF|buy|0.86959|0.86819|in_zone|2026-12-17 09:15:00+00:00",
+  "GBPCHF|buy|1.11100|1.10977|in_zone|2026-12-17 09:45:00+00:00",
+  "USDCAD|buy|1.44276|1.43961|approaching|",
+  "GBPNZD|buy|2.39355|2.38939|new_zone|",
+  "GBPAUD|buy|1.98053|1.97791|approaching|",
+  "GBPNZD|buy|2.39355|2.38939|in_zone|2026-12-17 12:00:00+00:00",
   "AUDUSD|sell|0.64378|0.64347|in_zone|2026-12-17 13:00:00+00:00",
-  "NZDUSD|sell|0.53669|0.53547|approaching|",
   "AUDCAD|sell|0.92955|0.92885|in_zone|2026-12-17 13:00:00+00:00",
-  "GBPCAD|sell|1.86712|1.86265|new_zone|",
-  "EURCAD|sell|1.55569|1.55345|new_zone|",
-  "EURCHF|buy|0.92779|0.92647|approaching|",
-  "AUDCAD|sell|0.93168|0.92939|in_zone|2026-12-17 13:00:00+00:00",
-  "EURCAD|sell|1.55569|1.55345|invalidated",
-  "EURCHF|buy|0.92920|0.92749|approaching|"
+  "GBPUSD|sell|1.28392|1.28248|new_zone|",
+  "GBPAUD|buy|1.98053|1.97791|in_zone|2026-12-17 15:30:00+00:00",
+  "XAUUSD|sell|3689.64000|3649.97000|in_zone|2026-12-16 20:00:00+00:00",
+  "NZDUSD|sell|0.53595|0.53524|approaching|",
+  "GBPCHF|buy|1.11100|1.10977|invalidated",
+  "GBPUSD|sell|1.28392|1.28248|approaching|",
+  "AUDUSD|sell|0.64626|0.64515|approaching|",
+  "AUDCAD|sell|0.93214|0.93076|in_zone|2026-12-17 18:15:00+00:00",
+  "AUDUSD|sell|0.64626|0.64515|in_zone|2026-12-17 20:30:00+00:00",
+  "USDCHF|buy|0.86821|0.86655|entry_hit|2026-12-17 10:30:00+00:00",
+  "GBPJPY|sell|208.05200|207.65100|new_zone|",
+  "EURGBP|buy|0.83369|0.83257|new_zone|",
+  "USDCAD|buy|1.44276|1.43961|in_zone|2026-12-18 00:45:00+00:00",
+  "NZDUSD|sell|0.53595|0.53524|in_zone|2026-12-18 00:45:00+00:00",
+  "EURCHF|buy|0.92744|0.92647|approaching|",
+  "Volatility 50 Index|buy|73.73070|72.86710|invalidated",
+  "AUDCAD|sell|0.93422|0.93334|in_zone|2026-12-18 06:30:00+00:00",
+  "GBPNZD|buy|2.39355|2.38939|invalidated"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -519,96 +549,280 @@
    "alert": "new_zone"
   },
   {
-   "time": "2026-12-16T10:51+00:00",
-   "market": "BTCUSD",
-   "side": "sell",
-   "alert": "new_zone"
-  },
-  {
-   "time": "2026-12-16T10:51+00:00",
-   "market": "EURUSD",
-   "side": "sell",
-   "alert": "new_zone"
-  },
-  {
-   "time": "2026-12-16T10:52+00:00",
-   "market": "AUDNZD",
-   "side": "sell",
-   "alert": "new_zone"
-  },
-  {
-   "time": "2026-12-16T10:52+00:00",
-   "market": "EURGBP",
-   "side": "buy",
-   "alert": "new_zone"
-  },
-  {
-   "time": "2026-12-16T10:52+00:00",
-   "market": "EURCHF",
-   "side": "buy",
-   "alert": "new_zone"
-  },
-  {
-   "time": "2026-12-16T10:52+00:00",
-   "market": "EURNZD",
-   "side": "buy",
-   "alert": "approaching"
-  },
-  {
-   "time": "2026-12-17T19:12+00:00",
+   "time": "2026-12-16T08:01+00:00",
    "market": "GBPUSD",
    "side": "sell",
    "alert": "new_zone"
   },
   {
-   "time": "2026-12-17T19:13+00:00",
-   "market": "AUDUSD",
+   "time": "2026-12-16T08:01+00:00",
+   "market": "GBPJPY",
    "side": "sell",
-   "alert": "in_zone"
+   "alert": "new_zone"
   },
   {
-   "time": "2026-12-17T19:13+00:00",
-   "market": "NZDUSD",
-   "side": "sell",
-   "alert": "approaching"
+   "time": "2026-12-16T08:01+00:00",
+   "market": "USDCAD",
+   "side": "buy",
+   "alert": "new_zone"
   },
   {
-   "time": "2026-12-17T19:15+00:00",
+   "time": "2026-12-16T12:01+00:00",
+   "market": "GBPUSD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-16T12:01+00:00",
    "market": "AUDCAD",
    "side": "sell",
-   "alert": "in_zone"
+   "alert": "new_zone"
   },
   {
-   "time": "2026-12-17T19:15+00:00",
+   "time": "2026-12-16T12:01+00:00",
    "market": "GBPCAD",
    "side": "sell",
    "alert": "new_zone"
   },
   {
-   "time": "2026-12-17T19:15+00:00",
-   "market": "EURCAD",
+   "time": "2026-12-16T12:01+00:00",
+   "market": "GBPCHF",
+   "side": "buy",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-16T20:01+00:00",
+   "market": "USDCAD",
+   "side": "buy",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-16T20:01+00:00",
+   "market": "USDCHF",
+   "side": "buy",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-16T21:02+00:00",
+   "market": "EURNZD",
+   "side": "buy",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T01:01+00:00",
+   "market": "AUDCAD",
+   "side": "sell",
+   "alert": "approaching"
+  },
+  {
+   "time": "2026-12-17T04:01+00:00",
+   "market": "XAUUSD",
+   "side": "sell",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T04:01+00:00",
+   "market": "NZDUSD",
    "side": "sell",
    "alert": "new_zone"
   },
   {
-   "time": "2026-12-17T19:15+00:00",
-   "market": "EURCHF",
+   "time": "2026-12-17T04:03+00:00",
+   "market": "XAUUSD",
+   "side": "sell",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T05:01+00:00",
+   "market": "XAUUSD",
+   "side": "sell",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T06:01+00:00",
+   "market": "XAUUSD",
+   "side": "sell",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T08:01+00:00",
+   "market": "US Tech 100",
+   "side": "sell",
+   "alert": "approaching"
+  },
+  {
+   "time": "2026-12-17T08:01+00:00",
+   "market": "AUDUSD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-17T10:01+00:00",
+   "market": "US Tech 100",
+   "side": "sell",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T10:01+00:00",
+   "market": "AUDUSD",
+   "side": "sell",
+   "alert": "approaching"
+  },
+  {
+   "time": "2026-12-17T10:01+00:00",
+   "market": "USDCHF",
+   "side": "buy",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T10:01+00:00",
+   "market": "GBPCHF",
+   "side": "buy",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T12:01+00:00",
+   "market": "USDCAD",
    "side": "buy",
    "alert": "approaching"
   },
   {
-   "time": "2026-12-17T22:17+00:00",
+   "time": "2026-12-17T12:01+00:00",
+   "market": "GBPNZD",
+   "side": "buy",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-17T13:01+00:00",
+   "market": "GBPAUD",
+   "side": "buy",
+   "alert": "approaching"
+  },
+  {
+   "time": "2026-12-17T13:03+00:00",
+   "market": "GBPNZD",
+   "side": "buy",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T14:02+00:00",
+   "market": "AUDUSD",
+   "side": "sell",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T14:03+00:00",
    "market": "AUDCAD",
    "side": "sell",
    "alert": "in_zone"
   },
   {
-   "time": "2026-12-17T22:17+00:00",
+   "time": "2026-12-17T16:01+00:00",
+   "market": "GBPUSD",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-17T16:01+00:00",
+   "market": "GBPAUD",
+   "side": "buy",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T18:01+00:00",
+   "market": "XAUUSD",
+   "side": "sell",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T18:01+00:00",
+   "market": "NZDUSD",
+   "side": "sell",
+   "alert": "approaching"
+  },
+  {
+   "time": "2026-12-17T20:01+00:00",
+   "market": "GBPUSD",
+   "side": "sell",
+   "alert": "approaching"
+  },
+  {
+   "time": "2026-12-17T20:01+00:00",
+   "market": "AUDUSD",
+   "side": "sell",
+   "alert": "approaching"
+  },
+  {
+   "time": "2026-12-17T20:03+00:00",
+   "market": "AUDCAD",
+   "side": "sell",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T21:01+00:00",
+   "market": "AUDUSD",
+   "side": "sell",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-17T23:01+00:00",
+   "market": "USDCHF",
+   "side": "buy",
+   "alert": "entry_hit"
+  },
+  {
+   "time": "2026-12-18T00:01+00:00",
+   "market": "GBPJPY",
+   "side": "sell",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-18T00:01+00:00",
+   "market": "EURGBP",
+   "side": "buy",
+   "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-18T01:02+00:00",
+   "market": "USDCAD",
+   "side": "buy",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-18T01:02+00:00",
+   "market": "NZDUSD",
+   "side": "sell",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-18T07:01+00:00",
    "market": "EURCHF",
    "side": "buy",
    "alert": "approaching"
+  },
+  {
+   "time": "2026-12-18T08:02+00:00",
+   "market": "AUDCAD",
+   "side": "sell",
+   "alert": "in_zone"
   }
  ],
- "watch_sig": "Germany 40:sell:3|UK 100:sell:2|US Tech 100:buy:2|Volatility 50 Index:sell:2",
- "watch_at": "2026-12-17 22:17:33.205510+00:00"
+ "watch_sig": "Germany 40:sell:5|Step Index 200:sell:2|Volatility 75 Index:buy:4",
+ "watch_at": "2026-12-18 10:01:41.362947+00:00",
+ "journal": [
+  {
+   "id": "USDCHF|buy|0.86732|0.86641",
+   "market": "USDCHF",
+   "side": "buy",
+   "opened": "2026-12-17T23:01+00:00",
+   "entry": 0.8673150000000001,
+   "stop": 0.8664122142857142,
+   "tp": 0.87385,
+   "reward": 7.24,
+   "status": "loss",
+   "filled": "2026-12-17T23:15:00+00:00",
+   "closed": "2026-12-18T00:45:00+00:00",
+   "result_r": -1.0
+  }
+ ]
 }
