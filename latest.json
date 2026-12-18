@@ -1,12 +1,12 @@
 {
- "time": "2026-12-18T00:02+00:00",
- "summary": "\ud83d\udcca Setup Guard \u00b7 18 Dec, 1:02 AM\n\n\u2705 HIGH PROBABILITY\n\n\ud83d\udd35 USDCHF BUY \u00b7 at the entry now\nZone 0.86655 - 0.86821\n\n\ud83d\udfe0 GBPNZD BUY \u00b7 7 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 2.38939 - 2.39355 \u00b7 next: a candle body to close above the high that failure to swing started from (change in state of delivery, CISD)\n\n\ud83d\udfe1 GBPAUD BUY \u00b7 5 of 9 rules\nZone 1.97791 - 1.98053 \u00b7 next: price to break the 15-min high that started the fake-out (confirms it)\nWatch the big gap 1.98398 - 1.98842 for a reaction\n\n\ud83d\udfe1 AUDUSD SELL \u00b7 4 of 9 rules\nZone 0.64515 - 0.64626 \u00b7 next: a fake-out: price grabs a nearby 15-min or 30-min high and closes back (liquidity sweep)\n\n\ud83d\udfe1 AUDCAD SELL \u00b7 4 of 9 rules\nZone 0.93076 - 0.93214 \u00b7 next: a fake-out: price grabs a nearby 15-min or 30-min high and closes back (liquidity sweep)\n\n\u23f3 USDCAD BUY \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 1.43961 - 1.44276 \u00b7 next: price to come back into the buy zone (it's getting close)\n\n\u23f3 NZDUSD SELL \u00b7 3 of 9 rules\nZone 0.53524 - 0.53595 \u00b7 next: price to come back into the sell zone (it's getting close)\n\n\u23f3 EURAUD BUY \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 1.63106 - 1.63219 \u00b7 next: price to come back into the buy zone\n\n\u23f3 GBPCAD SELL \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 1.86482 - 1.86712 \u00b7 next: price to come back into the sell zone\n\n\u23f3 EURGBP BUY \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 0.83257 - 0.83369 \u00b7 next: price to come back into the buy zone\n\n\u23f3 EURCHF BUY \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 0.92647 - 0.92744 \u00b7 next: price to come back into the buy zone\nWatch the big gap 0.92779 - 0.93129 for a reaction\n\n\u23f3 GBPUSD SELL \u00b7 3 of 9 rules\nZone 1.28248 - 1.28392 \u00b7 next: price to come back into the sell zone\n\n\u23f3 GBPJPY SELL \u00b7 3 of 9 rules\nZone 207.651 - 208.052 \u00b7 next: price to come back into the sell zone\n\n\u23f3 AUDNZD SELL \u00b7 3 of 9 rules\nZone 1.21755 - 1.22135 \u00b7 next: price to come back into the sell zone\n\n\u23f3 EURCAD SELL \u00b7 3 of 9 rules\nZone 1.55291 - 1.55545 \u00b7 next: price to come back into the sell zone\nWatch the big gap 1.55048 - 1.55291 for a reaction\n\n\ud83d\udc40 WORTH WATCHING (not ready yet)\n\n\ud83d\udfe1 Volatility 50 Index BUY \u00b7 4 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 72.867 - 73.731 \u00b7 next: a fake-out: price grabs a nearby 15-min or 30-min low and closes back (liquidity sweep)\n\n\u23f3 Volatility 75 Index BUY \u00b7 3 of 9 rules\nZone 41,375.27 - 41,927.00 \u00b7 next: price to come back into the buy zone (it's getting close)\n\n\u23f3 Step Index 200 SELL \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 11,603.60 - 11,620.60 \u00b7 next: price to come back into the sell zone\n\n9 other markets: nothing worth your time.\n\ud83d\ude34 Closed: US Tech 100, Germany 40, UK 100\nNot watched: DXY, CADJPY, XAUEUR, NZDCAD, NZDCHF, NZDSGD, CADCHF\n\nAnalysis only, not financial advice. Confirm on your chart; lot size and risk are your call.",
+ "time": "2026-12-18T01:02+00:00",
+ "summary": "\ud83d\udcca Setup Guard \u00b7 18 Dec, 2:02 AM\n\n\u2705 HIGH PROBABILITY\n\n\ud83d\udfe0 GBPNZD BUY \u00b7 7 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 2.38939 - 2.39355 \u00b7 next: a candle body to close above the high that failure to swing started from (change in state of delivery, CISD)\n\n\ud83d\udfe1 AUDCAD SELL \u00b7 5 of 9 rules\nZone 0.93076 - 0.93214 \u00b7 next: price to break the 15-min low that started the fake-out (confirms it)\n\n\ud83d\udfe1 GBPAUD BUY \u00b7 5 of 9 rules\nZone 1.97791 - 1.98053 \u00b7 next: price to break the 15-min high that started the fake-out (confirms it)\nWatch the big gap 1.98398 - 1.98842 for a reaction\n\n\ud83d\udfe1 USDCHF BUY \u00b7 5 of 9 rules\nZone 0.86655 - 0.86821 \u00b7 next: price to break the 15-min high that started the fake-out (confirms it)\n\n\ud83d\udfe1 USDCAD BUY \u00b7 4 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 1.43961 - 1.44276 \u00b7 next: a fake-out: price grabs a nearby 15-min or 30-min low and closes back (liquidity sweep)\n\n\ud83d\udfe1 AUDUSD SELL \u00b7 4 of 9 rules\nZone 0.64515 - 0.64626 \u00b7 next: a fake-out: price grabs a nearby 15-min or 30-min high and closes back (liquidity sweep)\n\n\ud83d\udfe1 NZDUSD SELL \u00b7 4 of 9 rules\nZone 0.53524 - 0.53595 \u00b7 next: a fake-out: price grabs a nearby 15-min or 30-min high and closes back (liquidity sweep)\n\n\u23f3 GBPUSD SELL \u00b7 3 of 9 rules\nZone 1.28248 - 1.28392 \u00b7 next: price to come back into the sell zone (it's getting close)\n\n\u23f3 EURAUD BUY \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 1.63106 - 1.63219 \u00b7 next: price to come back into the buy zone\n\n\u23f3 GBPCAD SELL \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 1.86482 - 1.86712 \u00b7 next: price to come back into the sell zone\n\n\u23f3 EURGBP BUY \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 0.83257 - 0.83369 \u00b7 next: price to come back into the buy zone\n\n\u23f3 EURCHF BUY \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 0.92647 - 0.92744 \u00b7 next: price to come back into the buy zone\nWatch the big gap 0.92779 - 0.93129 for a reaction\n\n\u23f3 GBPJPY SELL \u00b7 3 of 9 rules\nZone 207.651 - 208.052 \u00b7 next: price to come back into the sell zone\n\n\u23f3 AUDNZD SELL \u00b7 3 of 9 rules\nZone 1.21755 - 1.22135 \u00b7 next: price to come back into the sell zone\n\n\u23f3 EURCAD SELL \u00b7 3 of 9 rules\nZone 1.55291 - 1.55545 \u00b7 next: price to come back into the sell zone\nWatch the big gap 1.55048 - 1.55291 for a reaction\n\n\ud83d\udc40 WORTH WATCHING (not ready yet)\n\n\ud83d\udfe1 Volatility 50 Index BUY \u00b7 5 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 72.867 - 73.731 \u00b7 next: price to break the 15-min high that started the fake-out (confirms it)\n\n\u23f3 Volatility 75 Index BUY \u00b7 3 of 9 rules\nZone 41,375.27 - 41,927.00 \u00b7 next: price to come back into the buy zone (it's getting close)\n\n\u23f3 Step Index 200 SELL \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 11,603.60 - 11,620.60 \u00b7 next: price to come back into the sell zone\n\n9 other markets: nothing worth your time.\n\ud83d\ude34 Closed: US Tech 100, Germany 40, UK 100\nNot watched: DXY, CADJPY, XAUEUR, NZDCAD, NZDCHF, NZDSGD, CADCHF\n\nAnalysis only, not financial advice. Confirm on your chart; lot size and risk are your call.",
  "markets": {
   "XAUUSD": [
    {
     "status": "SKIP",
     "reason": "zone isn't valid: there's no liquidity (old highs/lows) in front of it",
-    "price": 3689.94,
+    "price": 3701.0,
     "side": "sell",
     "step": 4,
     "poi_zone": [
@@ -28,7 +28,7 @@
    {
     "status": "SKIP",
     "reason": "the zone broke (a 4-hour candle closed through it)",
-    "price": 3689.94,
+    "price": 3701.0,
     "side": "sell",
     "step": 0,
     "poi_zone": [
@@ -52,7 +52,7 @@
    {
     "status": "SKIP",
     "reason": "zone isn't valid: it left no gap (FVG) behind it",
-    "price": 44897.09,
+    "price": 45308.562,
     "side": "sell",
     "step": 6,
     "poi_zone": [
@@ -76,7 +76,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 42636.0253,
+    "price": 42556.0637,
     "side": "buy",
     "step": 3,
     "poi_zone": [
@@ -107,9 +107,9 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.27857,
+    "price": 1.2799,
     "side": "sell",
-    "step": 2,
+    "step": 3,
     "poi_zone": [
      1.28248,
      1.28392
@@ -131,9 +131,9 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 73.4933,
+    "price": 72.5488,
     "side": "buy",
-    "step": 4,
+    "step": 5,
     "poi_zone": [
      72.8671,
      73.7307
@@ -155,7 +155,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 11473.4,
+    "price": 11461.8,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -179,7 +179,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 206.549,
+    "price": 206.448,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -203,7 +203,7 @@
    {
     "status": "SKIP",
     "reason": "zone isn't valid: there's no liquidity (old highs/lows) in front of it",
-    "price": 1.07272,
+    "price": 1.07356,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -227,9 +227,9 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.4442,
+    "price": 1.44249,
     "side": "buy",
-    "step": 3,
+    "step": 4,
     "poi_zone": [
      1.43961,
      1.44276
@@ -244,14 +244,15 @@
      "stop": 1.439496,
      "tp": 1.44737,
      "rr_tp": 3.7
-    }
+    },
+    "chart_check": "WAIT: Price has just tapped into the demand POI within discount territory. Wait for a 15-minute liquidity sweep and a confirmed change in state of delivery before entering."
    }
   ],
   "EURAUD": [
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.66451,
+    "price": 1.66367,
     "side": "buy",
     "step": 2,
     "poi_zone": [
@@ -282,7 +283,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 0.64446,
+    "price": 0.6453,
     "side": "sell",
     "step": 4,
     "poi_zone": [
@@ -306,7 +307,7 @@
    {
     "status": "SKIP",
     "reason": "the zone broke (a 4-hour candle closed through it)",
-    "price": 43.3268,
+    "price": 43.3953,
     "side": "sell",
     "step": 0,
     "poi_zone": [
@@ -330,9 +331,9 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 0.53453,
+    "price": 0.53545,
     "side": "sell",
-    "step": 3,
+    "step": 4,
     "poi_zone": [
      0.53524,
      0.53595
@@ -347,7 +348,8 @@
      "stop": 0.536037,
      "tp": 0.53396,
      "rr_tp": 3.7
-    }
+    },
+    "chart_check": "SKIP: The trade idea violates Varis's rules because price has retraced past equilibrium and lacks a defined execution plan. Therefore, the setup should be skipped."
    }
   ],
   "UK 100": [
@@ -361,9 +363,9 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 0.93065,
+    "price": 0.93078,
     "side": "sell",
-    "step": 4,
+    "step": 5,
     "poi_zone": [
      0.93076,
      0.93214
@@ -385,7 +387,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.84644,
+    "price": 1.84615,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -409,7 +411,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.98401,
+    "price": 1.98342,
     "side": "buy",
     "step": 5,
     "poi_zone": [
@@ -433,7 +435,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.20569,
+    "price": 1.20515,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -457,7 +459,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 0.83896,
+    "price": 0.83882,
     "side": "buy",
     "step": 2,
     "poi_zone": [
@@ -481,7 +483,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.5491,
+    "price": 1.5486,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -505,7 +507,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 0.93031,
+    "price": 0.9298,
     "side": "buy",
     "step": 2,
     "poi_zone": [
@@ -529,9 +531,9 @@
    {
     "status": "SKIP",
     "reason": "zone isn't valid: it left no gap (FVG) behind it; it's not fully in the right half of the true trading range (sells need premium, buys need discount); it's too big: the zone has to be a refined order block, not the whole premium/discount half; there's no liquidity (old highs/lows) in front of it",
-    "price": 2.00684,
+    "price": 2.00514,
     "side": "buy",
-    "step": 7,
+    "step": 5,
     "poi_zone": [
      1.9984,
      2.00763
@@ -553,7 +555,7 @@
    {
     "status": "NEARLY READY",
     "reason": null,
-    "price": 2.39209,
+    "price": 2.39033,
     "side": "buy",
     "step": 7,
     "poi_zone": [
@@ -577,9 +579,9 @@
    {
     "status": "SKIP",
     "reason": "zone isn't valid: it didn't grab the previous candle's wick; it left no gap (FVG) behind it; there's no liquidity (old highs/lows) in front of it",
-    "price": 86.346,
+    "price": 86.367,
     "side": "sell",
-    "step": 4,
+    "step": 5,
     "poi_zone": [
      86.287,
      86.412
@@ -599,11 +601,11 @@
   ],
   "USDCHF": [
    {
-    "status": "READY - IN ENTRY",
+    "status": "WAIT",
     "reason": null,
-    "price": 0.86728,
+    "price": 0.86613,
     "side": "buy",
-    "step": 10,
+    "step": 5,
     "poi_zone": [
      0.86655,
      0.86821
@@ -614,11 +616,10 @@
     "high_probability": true,
     "zone_broke": false,
     "valid": true,
-    "trade": {
-     "entry": 0.867315,
-     "stop": 0.866415,
+    "planned": {
+     "stop": 0.866425,
      "tp": 0.87385,
-     "rr_tp": 7.26
+     "rr_tp": 6.8
     }
    }
   ],
@@ -626,7 +627,7 @@
    {
     "status": "SKIP",
     "reason": "the zone broke (a 4-hour candle closed through it)",
-    "price": 1.10891,
+    "price": 1.10838,
     "side": "buy",
     "step": 0,
     "poi_zone": [
@@ -650,7 +651,7 @@
    {
     "status": "SKIP",
     "reason": "the zone broke (a 4-hour candle closed through it)",
-    "price": 1446.305,
+    "price": 1454.525,
     "side": "sell",
     "step": 0,
     "poi_zone": [
@@ -674,7 +675,7 @@
    {
     "status": "SKIP",
     "reason": "the zone broke (a 4-hour candle closed through it)",
-    "price": 161.544,
+    "price": 161.325,
     "side": "buy",
     "step": 0,
     "poi_zone": [

@@ -158,7 +158,9 @@
   "AUDUSD|sell|0.64626|0.64515|in_zone|2026-12-17 20:30:00+00:00",
   "USDCHF|buy|0.86821|0.86655|entry_hit|2026-12-17 10:30:00+00:00",
   "GBPJPY|sell|208.05200|207.65100|new_zone|",
-  "EURGBP|buy|0.83369|0.83257|new_zone|"
+  "EURGBP|buy|0.83369|0.83257|new_zone|",
+  "USDCAD|buy|1.44276|1.43961|in_zone|2026-12-18 00:45:00+00:00",
+  "NZDUSD|sell|0.53595|0.53524|in_zone|2026-12-18 00:45:00+00:00"
  ],
  "tg_offset": 327129208,
  "unresolved_reported": true,
@@ -775,6 +777,18 @@
    "market": "EURGBP",
    "side": "buy",
    "alert": "new_zone"
+  },
+  {
+   "time": "2026-12-18T01:02+00:00",
+   "market": "USDCAD",
+   "side": "buy",
+   "alert": "in_zone"
+  },
+  {
+   "time": "2026-12-18T01:02+00:00",
+   "market": "NZDUSD",
+   "side": "sell",
+   "alert": "in_zone"
   }
  ],
  "watch_sig": "Step Index 200:sell:2|Volatility 50 Index:buy:4|Volatility 75 Index:buy:3",
@@ -789,10 +803,10 @@
    "stop": 0.8664122142857142,
    "tp": 0.87385,
    "reward": 7.24,
-   "status": "open",
+   "status": "loss",
    "filled": "2026-12-17T23:15:00+00:00",
-   "closed": null,
-   "result_r": null
+   "closed": "2026-12-18T00:45:00+00:00",
+   "result_r": -1.0
   }
  ]
 }
