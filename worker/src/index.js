@@ -88,7 +88,20 @@ export function journalText(s) {
   ].join("\n");
 }
 
-async function raw(env, file, fetchImpl) {
+// The scan saves state.json, journal.csv and latest.json locked (*.enc,
+// AES-256-GCM) because the repo is public. The key comes from the Telegram bot
+// token, which only the scan and this chat bot have (see guard/vault.py).
+export async function openVault(text, token) {
+  if (!text || !text.startsWith("SGV1:")) return text;
+  const enc = new TextEncoder();
+  const digest = await crypto.subtle.digest("SHA-256", enc.encode("setup-guard-vault:" + (token || "").trim()));
+  const key = await crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["decrypt"]);
+  const bytes = Uint8Array.from(atob(text.slice(5).trim()), (ch) => ch.charCodeAt(0));
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, key, bytes.slice(12));
+  return new TextDecoder().decode(plain);
+}
+
+async function rawFile(env, file, fetchImpl) {
   try {
     const r = await fetchImpl(`https://raw.githubusercontent.com/${env.REPO}/main/${file}`,
       { cf: { cacheTtl: 30 } });
@@ -96,6 +109,18 @@ async function raw(env, file, fetchImpl) {
   } catch {
     return null;
   }
+}
+
+async function raw(env, file, fetchImpl) {
+  const locked = await rawFile(env, file + ".enc", fetchImpl);
+  if (locked && locked.startsWith("SGV1:")) {
+    try {
+      return await openVault(locked, env.TELEGRAM_BOT_TOKEN);
+    } catch {
+      return null;
+    }
+  }
+  return rawFile(env, file, fetchImpl);
 }
 
 export async function livePrice(name, fetchImpl = fetch) {

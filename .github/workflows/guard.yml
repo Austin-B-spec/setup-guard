@@ -75,7 +75,12 @@ jobs:
             # Save which alerts were sent (so you never get the same one twice) and,
             # once a day, a heartbeat so GitHub never switches the schedule off.
             date -u +%F > .heartbeat
-            git add state.json .heartbeat journal.csv latest.json
+            # scan data is saved locked (*.enc): the repo is public, these stay private
+            python -m guard.vault seal || { echo "scan data not saved: no key"; return 0; }
+            git rm -q --cached --ignore-unmatch state.json journal.csv latest.json
+            for f in .heartbeat state.json.enc journal.csv.enc latest.json.enc; do
+              if [ -f "$f" ]; then git add "$f"; fi
+            done
             git diff --cached --quiet && return 0
             git commit -q -m "update state"
             for i in 1 2 3; do
@@ -85,6 +90,7 @@ jobs:
             echo "could not save state this time; will try again next scan"
           }
 
+          python -m guard.vault open || true
           if [ "$TEST_RUN" = "true" ]; then
             python -m guard.main --test
             save
@@ -96,6 +102,7 @@ jobs:
           stop_at=$(( $(date +%s) + RUN_FOR_MIN * 60 ))
           while :; do
             git pull -q --rebase -X theirs || true
+            python -m guard.vault open || true
             python -m guard.main || echo "scan failed; trying again next time"
             save
             publish_charts

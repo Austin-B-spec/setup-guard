@@ -184,6 +184,14 @@ Edit `config.yml` on GitHub (pencil icon):
 - `alerts`: turn each message type on or off
 - `account`: balance and risk %
 
+## Your scan data stays private
+
+The repo is public (GitHub Actions minutes are free and unlimited for public
+repos). The files the scan keeps between runs, state.json, journal.csv and
+latest.json, are saved locked as *.enc files (guard/vault.py), with a key made
+from your TELEGRAM_BOT_TOKEN secret. Only the scan and your Telegram chat bot
+can open them.
+
 ## Good to know
 - Each run stays alive about 5.5 hours and scans on its own clock (1 minute after each hourly candle close), because GitHub's timer alone can skip hours on new free projects. A new run is always queued to take over.
 - Hourly checks can be up to an hour late on the 15-minute entry steps. Set `SCAN_EVERY_MIN` to 15 if you want faster READY alerts.

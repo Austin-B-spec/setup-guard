@@ -736,3 +736,18 @@ def test_alert_shows_strength_and_big_gap_to_watch():
     full, _ = main.message(r, "in_zone")
     assert "Strong order block" in full
     assert "Big fair value gap at 3,600.00 - 3,650.00" in full and "stays the order block" in full
+
+
+def test_vault_round_trip(tmp_path, monkeypatch):
+    from guard import vault
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:abc")
+    (tmp_path / "state.json").write_text('{"sent": []}')
+    assert vault.main("seal") == 0
+    blob = (tmp_path / "state.json.enc").read_bytes()
+    assert blob.startswith(b"SGV1:") and b"sent" not in blob
+    (tmp_path / "state.json").write_text("changed")
+    assert vault.main("open") == 0
+    assert (tmp_path / "state.json").read_text() == '{"sent": []}'
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN")
+    assert vault.main("seal") == 1          # no key: never saves plain data
