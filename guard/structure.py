@@ -15,6 +15,7 @@ class Bos:
     dir: str          # "up" or "down"
     level: float      # swing price that was broken
     swing_idx: int    # bar of the swing that was broken
+    origin_idx: int = -1  # external swing that delivered the break (structural mode)
 
 
 def mirror(df: pd.DataFrame) -> pd.DataFrame:
@@ -69,11 +70,79 @@ def external_pivots(df: pd.DataFrame, n: int = 2, min_leg_atr: float = 1.0):
     return ext_highs, ext_lows
 
 
+def structural_bos_events(df: pd.DataFrame, min_pullback_atr: float = 1.0):
+    """External (swing) structure, the way it is marked by hand on the 4-hour.
+
+    Inside a downtrend the range is protected high -> leg low. A new low only
+    becomes a confirmed lower low after price pulls back from it by at least
+    ``min_pullback_atr`` x ATR; smaller pullbacks are internal structure, so the
+    leg just keeps extending. A break of structure is a BODY close beyond the
+    confirmed low, and the pullback high that delivered it becomes the new
+    protected high (the lower high). A body close above the protected high is a
+    change of character. Uptrends mirror this.
+
+    Each event keeps ``origin_idx``: the external swing that caused the break
+    (the high a sell order block sits at, or the low for buys)."""
+    h, l, c = df["high"].to_numpy(), df["low"].to_numpy(), df["close"].to_numpy()
+    N = len(df)
+    if N < 3:
+        return []
+    thr = max(atr(df, 14) * float(min_pullback_atr), 1e-12)
+    hi_i = lo_i = 0
+    trend = start = None
+    for i in range(N):
+        if h[i] > h[hi_i]:
+            hi_i = i
+        if l[i] < l[lo_i]:
+            lo_i = i
+        if hi_i != lo_i and h[hi_i] - l[lo_i] >= thr:
+            trend, start = ("up" if hi_i > lo_i else "down"), i
+            break
+    if trend is None:
+        return []
+    prot, ext = (lo_i, hi_i) if trend == "up" else (hi_i, lo_i)
+    events = []
+    for i in range(start + 1, N):
+        if trend == "down":
+            if c[i] > h[prot]:                       # change of character up
+                o = prot + int(l[prot:i].argmin())
+                events.append(Bos(i, "up", float(h[prot]), prot, o))
+                trend, prot, ext = "up", o, i
+                continue
+            if l[i] < l[ext]:
+                pb = ext + 1 + int(h[ext + 1:i].argmax()) if i > ext + 1 else None
+                confirmed = pb is not None and h[pb] - l[ext] >= thr
+                if not confirmed:
+                    ext = i                          # internal pullback: leg extends
+                elif c[i] < l[ext]:                  # body close past a confirmed low
+                    events.append(Bos(i, "down", float(l[ext]), ext, pb))
+                    prot, ext = pb, i
+        else:
+            if c[i] < l[prot]:                       # change of character down
+                o = prot + int(h[prot:i].argmax())
+                events.append(Bos(i, "down", float(l[prot]), prot, o))
+                trend, prot, ext = "down", o, i
+                continue
+            if h[i] > h[ext]:
+                pb = ext + 1 + int(l[ext + 1:i].argmin()) if i > ext + 1 else None
+                confirmed = pb is not None and h[ext] - l[pb] >= thr
+                if not confirmed:
+                    ext = i
+                elif c[i] > h[ext]:
+                    events.append(Bos(i, "up", float(h[ext]), ext, pb))
+                    prot, ext = pb, i
+    return events
+
+
 def bos_events(df: pd.DataFrame, n: int = 2, *, external: bool = False,
                min_leg_atr: float = 1.0):
     """Every break of structure, counted only when a candle BODY closes beyond
-    a confirmed swing. Wick-only breaks are ignored (they are inducement)."""
-    highs, lows = (external_pivots(df, n, min_leg_atr) if external else pivots(df, n))
+    a confirmed swing. Wick-only breaks are ignored (they are inducement).
+    ``external=True`` reads swing (external) structure only: see
+    ``structural_bos_events``."""
+    if external:
+        return structural_bos_events(df, min_leg_atr)
+    highs, lows = pivots(df, n)
     h, l, c = df["high"].to_numpy(), df["low"].to_numpy(), df["close"].to_numpy()
     events, act_h, act_l = [], [], []
     hp = lp = 0
@@ -162,6 +231,6 @@ def last_bullish_candle(df: pd.DataFrame, at: int, back: int = 6) -> int:
     return at
 
 
-__all__ = ["Bos", "mirror", "pivots", "external_pivots", "bos_events", "trend_bias", "trend_from_streak", "atr",
+__all__ = ["Bos", "mirror", "pivots", "external_pivots", "structural_bos_events", "bos_events", "trend_bias", "trend_from_streak", "atr",
            "bearish_fvgs", "last_bullish_candle", "np"]
 

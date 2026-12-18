@@ -822,3 +822,39 @@ def test_stop_has_room_and_spread():
     assert a["stop"] == pytest.approx(r["protected"] + 0.5)   # 0.1 x 4H ATR of room
     assert b["stop"] == pytest.approx(a["stop"] + 0.3)        # plus the spread
     assert a["stop_zone"] == pytest.approx(110.5)             # covers the whole zone
+
+
+# ---- external vs internal structure (his AUDUSD 4H example) ----
+from guard.structure import structural_bos_events  # noqa: E402
+
+
+def _walk(points, start=100.0):
+    """Candles that walk through the given closes, each about 1.0 tall."""
+    rows, p = [], start
+    for q in points:
+        o, c = p, q
+        rows.append((o, max(o, c) + 0.2, min(o, c) - 0.2, c))
+        p = q
+    return rows
+
+
+def test_small_4h_pullback_is_internal_not_a_lower_high():
+    # drop, a tiny 0.6 bounce (internal), lower, a real 4-point rally (external
+    # lower high), then a body close under the leg low = break of structure
+    closes = ([99, 98, 97, 96, 95, 94, 93, 92] + [92.6, 92.4] +       # tiny bounce
+              [91, 90, 89, 88] + [89, 90, 91, 92] +                   # real pullback to 92
+              [91, 90, 89, 88, 87.5])
+    df = bars(_walk(closes))
+    ev = structural_bos_events(df, 1.0)
+    downs = [e for e in ev if e.dir == "down"]
+    assert downs, "the close under the leg low is a break of structure"
+    last = downs[-1]
+    assert df["high"].iloc[last.origin_idx] == pytest.approx(92.2)   # the real rally high
+    # the tiny bounce at bar 8-9 never becomes a structure point
+    assert all(not (8 <= e.origin_idx <= 9) for e in ev)
+
+
+def test_wick_under_the_low_is_not_a_break():
+    closes = [99, 98, 97, 96, 95, 94, 93, 92, 93, 94, 95, 96]
+    rows = _walk(closes) + [(96, 96.2, 91.0, 95.5)]   # wick only below 91.8
+    assert [e for e in structural_bos_events(bars(rows), 1.0) if e.dir == "down"] == []

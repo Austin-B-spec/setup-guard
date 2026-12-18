@@ -126,6 +126,8 @@ def _bos_origin_index(h4, event, n=2):
     body-close break. The displacement/BOS candle itself is never a swing
     origin. Small pivots remain internal structure and do not replace it.
     """
+    if getattr(event, "origin_idx", -1) >= 0:
+        return event.origin_idx  # structural read already knows the delivering high
     hi = h4["high"].to_numpy()
     start = max(0, min(event.swing_idx + 1, event.i))
     end = max(start, event.i)  # exclusive: do not count the BOS candle
