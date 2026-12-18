@@ -7,3 +7,4 @@ matplotlib>=3.7
 mplfinance>=0.12.10b0
 six>=1.16   # mplfinance needs it but does not install it
 anthropic>=1.0
+cryptography>=41

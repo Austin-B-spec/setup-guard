@@ -2,3 +2,6 @@ __pycache__/
 *.png
 .pytest_cache/
 charts_out/
+state.json
+journal.csv
+latest.json
