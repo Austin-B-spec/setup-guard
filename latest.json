@@ -1,12 +1,12 @@
 {
- "time": "2026-12-17T23:01+00:00",
- "summary": "\ud83d\udcca Setup Guard \u00b7 18 Dec, 12:01 AM\n\n\u2705 HIGH PROBABILITY\n\n\ud83d\udd35 USDCHF BUY \u00b7 at the entry now\nZone 0.86655 - 0.86821\n\n\ud83d\udfe1 GBPNZD BUY \u00b7 6 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 2.38939 - 2.39355 \u00b7 next: price to push down again and fail to make a new low (failure to swing)\n\n\ud83d\udfe1 GBPAUD BUY \u00b7 5 of 9 rules\nZone 1.97791 - 1.98053 \u00b7 next: price to break the 15-min high that started the fake-out (confirms it)\nWatch the big gap 1.98398 - 1.98842 for a reaction\n\n\ud83d\udfe1 AUDUSD SELL \u00b7 4 of 9 rules\nZone 0.64515 - 0.64626 \u00b7 next: a fake-out: price grabs a nearby 15-min or 30-min high and closes back (liquidity sweep)\n\n\ud83d\udfe1 AUDCAD SELL \u00b7 4 of 9 rules\nZone 0.93076 - 0.93214 \u00b7 next: a fake-out: price grabs a nearby 15-min or 30-min high and closes back (liquidity sweep)\n\n\u23f3 USDCAD BUY \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 1.43961 - 1.44276 \u00b7 next: price to come back into the buy zone (it's getting close)\n\n\u23f3 NZDUSD SELL \u00b7 3 of 9 rules\nZone 0.53524 - 0.53595 \u00b7 next: price to come back into the sell zone (it's getting close)\n\n\u23f3 EURAUD BUY \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 1.63106 - 1.63219 \u00b7 next: price to come back into the buy zone\n\n\u23f3 GBPCAD SELL \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 1.86482 - 1.86712 \u00b7 next: price to come back into the sell zone\n\n\u23f3 EURCHF BUY \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 0.92647 - 0.92744 \u00b7 next: price to come back into the buy zone\nWatch the big gap 0.92779 - 0.93129 for a reaction\n\n\u23f3 GBPUSD SELL \u00b7 3 of 9 rules\nZone 1.28248 - 1.28392 \u00b7 next: price to come back into the sell zone\n\n\u23f3 AUDNZD SELL \u00b7 3 of 9 rules\nZone 1.21755 - 1.22135 \u00b7 next: price to come back into the sell zone\n\n\u23f3 EURCAD SELL \u00b7 3 of 9 rules\nZone 1.55291 - 1.55545 \u00b7 next: price to come back into the sell zone\nWatch the big gap 1.55048 - 1.55291 for a reaction\n\n\ud83d\udc40 WORTH WATCHING (not ready yet)\n\n\ud83d\udfe1 Volatility 50 Index BUY \u00b7 4 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 72.867 - 73.731 \u00b7 next: a fake-out: price grabs a nearby 15-min or 30-min low and closes back (liquidity sweep)\n\n\ud83d\udfe1 Germany 40 SELL \u00b7 4 of 9 rules\nZone 25,243.05 - 25,387.00 \u00b7 next: a fake-out: price grabs a nearby 15-min or 30-min high and closes back (liquidity sweep)\n\n\u23f3 Step Index 200 SELL \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 11,603.60 - 11,620.60 \u00b7 next: price to come back into the sell zone\n\n\u23f3 EURGBP BUY \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 0.83257 - 0.83369 \u00b7 next: price to come back into the buy zone\n\n\u23f3 Volatility 75 Index BUY \u00b7 3 of 9 rules\nZone 41,375.27 - 41,927.00 \u00b7 next: price to come back into the buy zone\n\n12 other markets: nothing worth your time.\nNot watched: DXY, CADJPY, XAUEUR, NZDCAD, NZDCHF, NZDSGD, CADCHF\n\nAnalysis only, not financial advice. Confirm on your chart; lot size and risk are your call.",
+ "time": "2026-12-18T00:01+00:00",
+ "summary": "\ud83d\udcca Setup Guard \u00b7 18 Dec, 1:01 AM\n\n\u2705 HIGH PROBABILITY\n\n\ud83d\udd35 USDCHF BUY \u00b7 at the entry now\nZone 0.86655 - 0.86821\n\n\ud83d\udfe0 GBPNZD BUY \u00b7 7 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 2.38939 - 2.39355 \u00b7 next: a candle body to close above the high that failure to swing started from (change in state of delivery, CISD)\n\n\ud83d\udfe1 GBPAUD BUY \u00b7 5 of 9 rules\nZone 1.97791 - 1.98053 \u00b7 next: price to break the 15-min high that started the fake-out (confirms it)\nWatch the big gap 1.98398 - 1.98842 for a reaction\n\n\ud83d\udfe1 AUDUSD SELL \u00b7 4 of 9 rules\nZone 0.64515 - 0.64626 \u00b7 next: a fake-out: price grabs a nearby 15-min or 30-min high and closes back (liquidity sweep)\n\n\ud83d\udfe1 AUDCAD SELL \u00b7 4 of 9 rules\nZone 0.93076 - 0.93214 \u00b7 next: a fake-out: price grabs a nearby 15-min or 30-min high and closes back (liquidity sweep)\n\n\u23f3 USDCAD BUY \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 1.43961 - 1.44276 \u00b7 next: price to come back into the buy zone (it's getting close)\n\n\u23f3 NZDUSD SELL \u00b7 3 of 9 rules\nZone 0.53524 - 0.53595 \u00b7 next: price to come back into the sell zone (it's getting close)\n\n\u23f3 EURAUD BUY \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 1.63106 - 1.63219 \u00b7 next: price to come back into the buy zone\n\n\u23f3 GBPCAD SELL \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 1.86482 - 1.86712 \u00b7 next: price to come back into the sell zone\n\n\u23f3 EURGBP BUY \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 0.83257 - 0.83369 \u00b7 next: price to come back into the buy zone\n\n\u23f3 EURCHF BUY \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 0.92647 - 0.92744 \u00b7 next: price to come back into the buy zone\nWatch the big gap 0.92779 - 0.93129 for a reaction\n\n\u23f3 GBPUSD SELL \u00b7 3 of 9 rules\nZone 1.28248 - 1.28392 \u00b7 next: price to come back into the sell zone\n\n\u23f3 GBPJPY SELL \u00b7 3 of 9 rules\nZone 207.651 - 208.052 \u00b7 next: price to come back into the sell zone\n\n\u23f3 AUDNZD SELL \u00b7 3 of 9 rules\nZone 1.21755 - 1.22135 \u00b7 next: price to come back into the sell zone\n\n\u23f3 EURCAD SELL \u00b7 3 of 9 rules\nZone 1.55291 - 1.55545 \u00b7 next: price to come back into the sell zone\nWatch the big gap 1.55048 - 1.55291 for a reaction\n\n\ud83d\udc40 WORTH WATCHING (not ready yet)\n\n\ud83d\udfe1 Volatility 50 Index BUY \u00b7 4 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 72.867 - 73.731 \u00b7 next: a fake-out: price grabs a nearby 15-min or 30-min low and closes back (liquidity sweep)\n\n\u23f3 Volatility 75 Index BUY \u00b7 3 of 9 rules\nZone 41,375.27 - 41,927.00 \u00b7 next: price to come back into the buy zone (it's getting close)\n\n\u23f3 Step Index 200 SELL \u00b7 3 of 9 rules \u00b7 \ud83d\udcaa swept liquidity\nZone 11,603.60 - 11,620.60 \u00b7 next: price to come back into the sell zone\n\n9 other markets: nothing worth your time.\n\ud83d\ude34 Closed: US Tech 100, Germany 40, UK 100\nNot watched: DXY, CADJPY, XAUEUR, NZDCAD, NZDCHF, NZDSGD, CADCHF\n\nAnalysis only, not financial advice. Confirm on your chart; lot size and risk are your call.",
  "markets": {
   "XAUUSD": [
    {
     "status": "SKIP",
     "reason": "zone isn't valid: there's no liquidity (old highs/lows) in front of it",
-    "price": 3696.45,
+    "price": 3691.05,
     "side": "sell",
     "step": 4,
     "poi_zone": [
@@ -20,7 +20,7 @@
     "zone_broke": false,
     "valid": false,
     "planned": {
-     "stop": 3728.1825,
+     "stop": 3728.140643,
      "tp": 3616.41,
      "rr_tp": 6.5
     }
@@ -28,7 +28,7 @@
    {
     "status": "SKIP",
     "reason": "the zone broke (a 4-hour candle closed through it)",
-    "price": 3696.45,
+    "price": 3691.05,
     "side": "sell",
     "step": 0,
     "poi_zone": [
@@ -42,7 +42,7 @@
     "zone_broke": true,
     "valid": false,
     "planned": {
-     "stop": 3691.2325,
+     "stop": 3691.190643,
      "tp": 3616.41,
      "rr_tp": 2.5
     }
@@ -52,9 +52,9 @@
    {
     "status": "SKIP",
     "reason": "zone isn't valid: it left no gap (FVG) behind it",
-    "price": 45576.325,
+    "price": 44863.649,
     "side": "sell",
-    "step": 5,
+    "step": 6,
     "poi_zone": [
      45331.178,
      46163.609
@@ -66,7 +66,7 @@
     "zone_broke": false,
     "valid": false,
     "planned": {
-     "stop": 46221.448168,
+     "stop": 46222.010293,
      "tp": 43665.688,
      "rr_tp": 4.4
     }
@@ -76,9 +76,9 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 43269.0522,
+    "price": 42640.6451,
     "side": "buy",
-    "step": 2,
+    "step": 3,
     "poi_zone": [
      41375.2729,
      41927.004
@@ -90,7 +90,7 @@
     "zone_broke": false,
     "valid": true,
     "planned": {
-     "stop": 41314.98198,
+     "stop": 41315.552709,
      "tp": 44786.2656,
      "rr_tp": 9.3
     }
@@ -98,33 +98,16 @@
   ],
   "US Tech 100": [
    {
-    "status": "SKIP",
-    "reason": "the zone broke (a 4-hour candle closed through it)",
-    "price": 27391.35,
-    "side": "sell",
-    "step": 0,
-    "poi_zone": [
-     26136.9,
-     26290.2
-    ],
-    "draw_on_liquidity": 25723.25,
-    "trend": "down",
-    "structure": "down",
-    "high_probability": true,
-    "zone_broke": true,
-    "valid": false,
-    "planned": {
-     "stop": 26304.772857,
-     "tp": 25764.2,
-     "rr_tp": 4.9
-    }
+    "status": "market closed",
+    "reason": null,
+    "price": null
    }
   ],
   "GBPUSD": [
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.27895,
+    "price": 1.2787,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -138,9 +121,9 @@
     "zone_broke": false,
     "valid": true,
     "planned": {
-     "stop": 1.284081,
+     "stop": 1.284084,
      "tp": 1.27282,
-     "rr_tp": 11.8
+     "rr_tp": 11.7
     }
    }
   ],
@@ -148,7 +131,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 74.0626,
+    "price": 73.4714,
     "side": "buy",
     "step": 4,
     "poi_zone": [
@@ -162,9 +145,9 @@
     "zone_broke": false,
     "valid": true,
     "planned": {
-     "stop": 72.798396,
+     "stop": 72.798843,
      "tp": 85.4847,
-     "rr_tp": 24.3
+     "rr_tp": 24.4
     }
    }
   ],
@@ -172,7 +155,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 11500.4,
+    "price": 11474.6,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -186,33 +169,33 @@
     "zone_broke": false,
     "valid": true,
     "planned": {
-     "stop": 11623.273571,
+     "stop": 11623.242857,
      "tp": 11249.2,
-     "rr_tp": 32.5
+     "rr_tp": 32.6
     }
    }
   ],
   "GBPJPY": [
    {
-    "status": "SKIP",
-    "reason": "zone isn't valid: there's no liquidity (old highs/lows) in front of it",
-    "price": 206.545,
+    "status": "WAIT",
+    "reason": null,
+    "price": 206.54,
     "side": "sell",
-    "step": 7,
+    "step": 2,
     "poi_zone": [
-     206.673,
-     207.244
+     207.651,
+     208.052
     ],
     "draw_on_liquidity": 205.43,
     "trend": "down",
     "structure": "down",
     "high_probability": true,
     "zone_broke": false,
-    "valid": false,
+    "valid": true,
     "planned": {
-     "stop": 207.272168,
+     "stop": 208.087221,
      "tp": 206.385,
-     "rr_tp": 1.8
+     "rr_tp": 6.2
     }
    }
   ],
@@ -220,7 +203,7 @@
    {
     "status": "SKIP",
     "reason": "zone isn't valid: there's no liquidity (old highs/lows) in front of it",
-    "price": 1.0728,
+    "price": 1.07286,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -234,7 +217,7 @@
     "zone_broke": false,
     "valid": false,
     "planned": {
-     "stop": 1.077947,
+     "stop": 1.077939,
      "tp": 1.07221,
      "rr_tp": 4.8
     }
@@ -244,7 +227,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.44371,
+    "price": 1.44413,
     "side": "buy",
     "step": 3,
     "poi_zone": [
@@ -258,9 +241,9 @@
     "zone_broke": false,
     "valid": true,
     "planned": {
-     "stop": 1.439484,
+     "stop": 1.439496,
      "tp": 1.44737,
-     "rr_tp": 3.6
+     "rr_tp": 3.7
     }
    }
   ],
@@ -268,7 +251,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.66372,
+    "price": 1.66473,
     "side": "buy",
     "step": 2,
     "poi_zone": [
@@ -282,41 +265,24 @@
     "zone_broke": false,
     "valid": true,
     "planned": {
-     "stop": 1.630791,
+     "stop": 1.63079,
      "tp": 1.67024,
-     "rr_tp": 46.3
+     "rr_tp": 46.2
     }
    }
   ],
   "Germany 40": [
    {
-    "status": "WAIT",
+    "status": "market closed",
     "reason": null,
-    "price": 25241.5,
-    "side": "sell",
-    "step": 4,
-    "poi_zone": [
-     25243.05,
-     25387.0
-    ],
-    "draw_on_liquidity": 24776.05,
-    "trend": "up",
-    "structure": "down",
-    "high_probability": false,
-    "zone_broke": false,
-    "valid": true,
-    "planned": {
-     "stop": 25394.239107,
-     "tp": 24867.55,
-     "rr_tp": 5.6
-    }
+    "price": null
    }
   ],
   "AUDUSD": [
    {
     "status": "WAIT",
     "reason": null,
-    "price": 0.6448,
+    "price": 0.64446,
     "side": "sell",
     "step": 4,
     "poi_zone": [
@@ -330,9 +296,9 @@
     "zone_broke": false,
     "valid": true,
     "planned": {
-     "stop": 0.646365,
+     "stop": 0.646362,
      "tp": 0.63934,
-     "rr_tp": 9.6
+     "rr_tp": 9.7
     }
    }
   ],
@@ -340,7 +306,7 @@
    {
     "status": "SKIP",
     "reason": "the zone broke (a 4-hour candle closed through it)",
-    "price": 43.4085,
+    "price": 43.2915,
     "side": "sell",
     "step": 0,
     "poi_zone": [
@@ -354,9 +320,9 @@
     "zone_broke": true,
     "valid": false,
     "planned": {
-     "stop": 43.456639,
+     "stop": 43.4551,
      "tp": 41.7229,
-     "rr_tp": 5.0
+     "rr_tp": 5.1
     }
    }
   ],
@@ -364,7 +330,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 0.53482,
+    "price": 0.53451,
     "side": "sell",
     "step": 3,
     "poi_zone": [
@@ -378,7 +344,7 @@
     "zone_broke": false,
     "valid": true,
     "planned": {
-     "stop": 0.536035,
+     "stop": 0.536037,
      "tp": 0.53396,
      "rr_tp": 3.7
     }
@@ -386,33 +352,16 @@
   ],
   "UK 100": [
    {
-    "status": "SKIP",
-    "reason": "the zone broke (a 4-hour candle closed through it)",
-    "price": 10629.45,
-    "side": "buy",
-    "step": 0,
-    "poi_zone": [
-     10746.3,
-     10763.0
-    ],
-    "draw_on_liquidity": 10824.05,
-    "trend": "up",
-    "structure": "up",
-    "high_probability": true,
-    "zone_broke": true,
-    "valid": false,
-    "planned": {
-     "stop": 10743.353036,
-     "tp": 10820.3,
-     "rr_tp": 5.8
-    }
+    "status": "market closed",
+    "reason": null,
+    "price": null
    }
   ],
   "AUDCAD": [
    {
     "status": "WAIT",
     "reason": null,
-    "price": 0.93084,
+    "price": 0.93063,
     "side": "sell",
     "step": 4,
     "poi_zone": [
@@ -426,9 +375,9 @@
     "zone_broke": false,
     "valid": true,
     "planned": {
-     "stop": 0.932267,
+     "stop": 0.93226,
      "tp": 0.92506,
-     "rr_tp": 7.8
+     "rr_tp": 7.9
     }
    }
   ],
@@ -436,7 +385,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.84644,
+    "price": 1.84648,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -450,7 +399,7 @@
     "zone_broke": false,
     "valid": true,
     "planned": {
-     "stop": 1.867318,
+     "stop": 1.867322,
      "tp": 1.84142,
      "rr_tp": 18.2
     }
@@ -460,7 +409,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.98341,
+    "price": 1.98418,
     "side": "buy",
     "step": 5,
     "poi_zone": [
@@ -474,7 +423,7 @@
     "zone_broke": false,
     "valid": true,
     "planned": {
-     "stop": 1.9775,
+     "stop": 1.977498,
      "tp": 1.99913,
      "rr_tp": 11.6
     }
@@ -484,7 +433,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.20559,
+    "price": 1.20573,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -498,7 +447,7 @@
     "zone_broke": false,
     "valid": true,
     "planned": {
-     "stop": 1.221487,
+     "stop": 1.221489,
      "tp": 1.19834,
      "rr_tp": 10.4
     }
@@ -508,7 +457,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 0.83883,
+    "price": 0.83904,
     "side": "buy",
     "step": 2,
     "poi_zone": [
@@ -516,15 +465,15 @@
      0.83369
     ],
     "draw_on_liquidity": 0.84135,
-    "trend": "down",
+    "trend": "up",
     "structure": "up",
-    "high_probability": false,
+    "high_probability": true,
     "zone_broke": false,
     "valid": true,
     "planned": {
-     "stop": 0.832486,
+     "stop": 0.832483,
      "tp": 0.84045,
-     "rr_tp": 11.4
+     "rr_tp": 11.3
     }
    }
   ],
@@ -532,7 +481,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 1.54872,
+    "price": 1.54926,
     "side": "sell",
     "step": 2,
     "poi_zone": [
@@ -546,7 +495,7 @@
     "zone_broke": false,
     "valid": true,
     "planned": {
-     "stop": 1.555594,
+     "stop": 1.555591,
      "tp": 1.5435,
      "rr_tp": 7.6
     }
@@ -556,7 +505,7 @@
    {
     "status": "WAIT",
     "reason": null,
-    "price": 0.93008,
+    "price": 0.93036,
     "side": "buy",
     "step": 2,
     "poi_zone": [
@@ -570,9 +519,9 @@
     "zone_broke": false,
     "valid": true,
     "planned": {
-     "stop": 0.926366,
+     "stop": 0.926372,
      "tp": 0.93546,
-     "rr_tp": 14.5
+     "rr_tp": 14.6
     }
    }
   ],
@@ -580,9 +529,9 @@
    {
     "status": "SKIP",
     "reason": "zone isn't valid: it left no gap (FVG) behind it; it's not fully in the right half of the true trading range (sells need premium, buys need discount); it's too big: the zone has to be a refined order block, not the whole premium/discount half; there's no liquidity (old highs/lows) in front of it",
-    "price": 2.00574,
+    "price": 2.00724,
     "side": "buy",
-    "step": 6,
+    "step": 7,
     "poi_zone": [
      1.9984,
      2.00763
@@ -594,7 +543,7 @@
     "zone_broke": false,
     "valid": false,
     "planned": {
-     "stop": 1.998136,
+     "stop": 1.99812,
      "tp": 2.01338,
      "rr_tp": 2.1
     }
@@ -602,11 +551,11 @@
   ],
   "GBPNZD": [
    {
-    "status": "WAIT",
+    "status": "NEARLY READY",
     "reason": null,
-    "price": 2.39126,
+    "price": 2.39233,
     "side": "buy",
-    "step": 6,
+    "step": 7,
     "poi_zone": [
      2.38939,
      2.39355
@@ -618,9 +567,9 @@
     "zone_broke": false,
     "valid": true,
     "planned": {
-     "stop": 2.389075,
+     "stop": 2.389059,
      "tp": 2.40554,
-     "rr_tp": 5.9
+     "rr_tp": 5.8
     }
    }
   ],
@@ -628,7 +577,7 @@
    {
     "status": "SKIP",
     "reason": "zone isn't valid: it didn't grab the previous candle's wick; it left no gap (FVG) behind it; there's no liquidity (old highs/lows) in front of it",
-    "price": 86.362,
+    "price": 86.34,
     "side": "sell",
     "step": 4,
     "poi_zone": [
@@ -642,7 +591,7 @@
     "zone_broke": false,
     "valid": false,
     "planned": {
-     "stop": 86.425793,
+     "stop": 86.426496,
      "tp": 86.012,
      "rr_tp": 4.4
     }
@@ -652,7 +601,7 @@
    {
     "status": "READY - IN ENTRY",
     "reason": null,
-    "price": 0.867,
+    "price": 0.86716,
     "side": "buy",
     "step": 10,
     "poi_zone": [
@@ -667,9 +616,9 @@
     "valid": true,
     "trade": {
      "entry": 0.867315,
-     "stop": 0.866412,
+     "stop": 0.866415,
      "tp": 0.87385,
-     "rr_tp": 7.24
+     "rr_tp": 7.26
     }
    }
   ],
@@ -677,7 +626,7 @@
    {
     "status": "SKIP",
     "reason": "the zone broke (a 4-hour candle closed through it)",
-    "price": 1.10887,
+    "price": 1.10883,
     "side": "buy",
     "step": 0,
     "poi_zone": [
@@ -691,7 +640,7 @@
     "zone_broke": true,
     "valid": false,
     "planned": {
-     "stop": 1.109614,
+     "stop": 1.109612,
      "tp": 1.11855,
      "rr_tp": 10.6
     }
@@ -701,7 +650,7 @@
    {
     "status": "SKIP",
     "reason": "the zone broke (a 4-hour candle closed through it)",
-    "price": 1468.265,
+    "price": 1440.765,
     "side": "sell",
     "step": 0,
     "poi_zone": [
@@ -715,9 +664,9 @@
     "zone_broke": true,
     "valid": false,
     "planned": {
-     "stop": 1424.090152,
+     "stop": 1424.182796,
      "tp": 1324.4855,
-     "rr_tp": 4.7
+     "rr_tp": 4.6
     }
    }
   ],
@@ -725,7 +674,7 @@
    {
     "status": "SKIP",
     "reason": "the zone broke (a 4-hour candle closed through it)",
-    "price": 161.497,
+    "price": 161.535,
     "side": "buy",
     "step": 0,
     "poi_zone": [
@@ -739,7 +688,7 @@
     "zone_broke": true,
     "valid": false,
     "planned": {
-     "stop": 161.653857,
+     "stop": 161.654286,
      "tp": 162.203,
      "rr_tp": 2.5
     }
