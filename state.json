@@ -791,8 +791,8 @@
    "alert": "in_zone"
   }
  ],
- "watch_sig": "Step Index 200:sell:2|Volatility 50 Index:buy:4|Volatility 75 Index:buy:3",
- "watch_at": "2026-12-18 00:01:30.518845+00:00",
+ "watch_sig": "Step Index 200:sell:2|Volatility 50 Index:buy:5|Volatility 75 Index:buy:3",
+ "watch_at": "2026-12-18 02:01:31.928154+00:00",
  "journal": [
   {
    "id": "USDCHF|buy|0.86732|0.86641",
