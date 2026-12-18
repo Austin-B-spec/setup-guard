@@ -15,7 +15,7 @@ import pandas as pd
 import yaml
 
 from . import notify
-from .confirm import confirm
+from .confirm import accumulation, confirm
 from .wording import TOTAL, next_rule, now_local, rules_passed, zone_problems
 from .data import Feed, resolve
 from .plan import build_plan, estimate_rr, planned_levels  # noqa: F401
@@ -83,6 +83,9 @@ async def fetch(feed, code, name, cfg, oanda=None, mt5=None):
     if not code:
         return None, None
     return {tf: await feed.candles(code, tf, n) for tf, n in COUNTS.items()}, "Deriv"
+
+
+_UNSET = object()
 
 
 async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
@@ -156,6 +159,7 @@ async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
         return [{"name": name, "status": "SKIP", "reason": reason, "trend": trend,
                  "price": price, "price_source": source, "liquidity": liquidity}]
 
+    spread = _UNSET
     for direction, poi in zones:
         poi["structure_tf"] = trend.get("structure_tf") or structure_tf
         poi["zone_tf"] = "H4"
@@ -169,6 +173,12 @@ async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
             c30 = confirm(direction, closed(resample(data["M15"], "M30")), poi)
             if c30["step"] > conf["step"] and c30["step"] >= 5:
                 conf, conf["tf"] = c30, "M30"
+            # Varis's second entry type: accumulation in the zone on the 1-hour,
+            # then a break out of it in your direction
+            if conf["step"] < 8:
+                acc = accumulation(direction, h1, poi)
+                if acc["step"] >= 9:
+                    conf, conf["tf"] = acc, "H1"
         r = {"name": name, "code": code or name, "direction": direction, "trend": trend, "poi": poi,
              "conf": conf, "price": price, "m15": m15_all,
              "frames": {"D1": d1, "H4": h4, "H1": h1, "M15": m15_all,
@@ -184,8 +194,14 @@ async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
         elif cfg.get("only_high_probability") and trend.get("trend") and not trend.get("aligned"):
             r["valid"], r["status"] = False, "SKIP"
             r["reason"] = "lower confluence: Daily direction and higher-timeframe structure disagree"
+        if conf["step"] >= 7 and source == "Deriv" and code:
+            if spread is _UNSET:  # one live tick per market, only when a trade is close
+                spread = await feed.spread(code)
+            r["spread"] = spread
         if conf["step"] >= 9:
-            spec = (cfg.get("contract_specs") or {}).get(name, {})
+            spec = dict((cfg.get("contract_specs") or {}).get(name, {}))
+            if r.get("spread") and not spec.get("spread"):
+                spec["spread"] = r["spread"]
             r["plan"] = build_plan(direction, conf, poi, structure_frame, spec, cfg["account"],
                                    cfg.get("min_reward_risk", 3))
             if r["plan"]["weak"]:  # your smallest reward is 3x the risk: no READY under that
@@ -333,11 +349,14 @@ def message(r, kind, tz="Africa/Lagos"):
     if pl and kind in ("ready", "entry_hit"):
         b = c["entry_block"]
         trade = [f"Entry: {fmt(pl['entry'], ref)} (block {fmt(b['bottom'], ref)} - {fmt(b['top'], ref)})",
-                 f"Stop loss: {fmt(pl['stop'], ref)} (tighter {fmt(pl['stop_tight'], ref)})",
+                 f"Stop loss: {fmt(pl['stop'], ref)} (with room past the sweep and the spread)",
                  f"Take profit (exit): {fmt(pl['tp'], ref)}",
                  f"Draw on liquidity: {fmt(pl['t2'], ref)}",
                  f"Reward: 1:{pl['rr_tp']} (1:{pl['rr2']} to the draw)",
                  f"Cancel if a candle body closes past {fmt(pl['invalidation'], ref)}"]
+        if pl.get("stop_zone") is not None and pl.get("rr_zone"):
+            trade.append(f"Safer stop covering the whole zone: {fmt(pl['stop_zone'], ref)} "
+                         f"(reward 1:{pl['rr_zone']})")
         if pl.get("weak"):
             trade.append(f"⚠️ Reward under your 1:{pl.get('min_rr', 3)} minimum, skip it")
         ll = lot_line(r, pl["entry"], pl["stop"])
@@ -425,6 +444,9 @@ def message(r, kind, tz="Africa/Lagos"):
         notes.append(f"ℹ️ 4H structure was unclear; using {tfname[structure_tf]} for structure. POI remains {poi_tf}.")
     if (r.get("conf") or {}).get("tf") == "M30":
         notes.append("ℹ️ The sweep showed on the 30-minute chart")
+    if c.get("type") == "accumulation":
+        notes.append("📦 Accumulation entry: price went sideways in the zone on the 1-hour, "
+                     "then broke out your way. Stop sits past the whole sideways range")
     if p.get("tapped_before"):
         notes.append("⚠️ Price already used this zone once, so it's weaker")
     if t.get("choch_against"):
@@ -562,6 +584,8 @@ async def run(test=False):
     for r in results:
         if "conf" in r:
             r["spec"] = spec_for(r["name"], cfg.get("contract_specs") or {}, rates)
+            if r["spec"] is not None and r.get("spread") and not r["spec"].get("spread"):
+                r["spec"]["spread"] = r["spread"]
             r["account"] = cfg["account"]
 
     # journal: follow the trades that triggered, tell you when they win or lose

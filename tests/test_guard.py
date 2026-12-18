@@ -772,3 +772,53 @@ def test_alert_shows_strength_and_big_gap_to_watch():
     assert "Strong order block" in full
     assert "Big fair value gap at 3,600.00 - 3,650.00" in full and "stays the order block" in full
 
+
+# ---- Varis: accumulation and distribution entry, roomy stop, spread ----
+from guard.confirm import accumulation  # noqa: E402
+
+# 1-hour: price comes up into the 100-110 zone, goes sideways 102-106
+# (equal highs and equal lows), then a body closes below the range
+ACC = [
+    (95, 97, 94, 96), (96, 99, 95, 98.5), (98.5, 103, 98, 102.5),
+    (102.5, 106, 102, 105.5), (105.5, 105.8, 103, 103.5), (103.5, 104, 102.1, 102.4),
+    (102.4, 105, 102.2, 104.8), (104.8, 106, 104, 104.2), (104.2, 104.5, 102, 102.6),
+    (102.6, 105.9, 102.4, 105.6), (105.6, 105.7, 103.5, 103.8),
+    (103.8, 104, 99, 99.5),   # breakout: body closes below 102
+    (99.5, 100, 97, 97.5),
+]
+
+
+def test_accumulation_entry_sell():
+    r = accumulation("sell", bars(ACC), ZONE)
+    assert r["step"] == 9 and r["type"] == "accumulation"
+    assert r["protected"] == 106.0 and r["accumulation_low"] == 102.0
+    b = r["entry_block"]
+    assert 102 <= b["bottom"] < b["top"] <= 106
+
+
+def test_accumulation_buy_is_mirror():
+    zb = {"top": -100.0, "bottom": -110.0, "atr_h4": 5.0}
+    r = accumulation("buy", mirror(bars(ACC)), zb)
+    assert r["step"] == 9
+    assert r["protected"] == -106.0 and r["accumulation_low"] == -106.0
+    assert r["accumulation_high"] == -102.0
+
+
+def test_no_accumulation_without_breakout():
+    assert accumulation("sell", bars(ACC[:11]), ZONE)["step"] < 9
+
+
+def test_accumulation_invalid_when_back_above():
+    rows = ACC + [(97.5, 107, 97, 106.5)]
+    assert accumulation("sell", bars(rows), ZONE)["step"] < 9
+
+
+def test_stop_has_room_and_spread():
+    r = confirm("sell", bars(SELL_PATH), ZONE)
+    h4 = bars([(90, 91, 89, 90), (90, 92, 88, 89), (89, 90, 85, 86), (86, 88, 84, 87), (87, 89, 86, 88)])
+    acct = {"balance": 100, "risk_pct": 2}
+    a = build_plan("sell", r, ZONE, h4, {}, acct)
+    b = build_plan("sell", r, ZONE, h4, {"spread": 0.3}, acct)
+    assert a["stop"] == pytest.approx(r["protected"] + 0.5)   # 0.1 x 4H ATR of room
+    assert b["stop"] == pytest.approx(a["stop"] + 0.3)        # plus the spread
+    assert a["stop_zone"] == pytest.approx(110.5)             # covers the whole zone

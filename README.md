@@ -23,6 +23,20 @@ It never places trades. It only watches and tells you.
 | 7 | Failure to swing, then change in state of delivery (body close beyond the failed swing's origin). | 15m |
 | 8 | Entry block (FVG or order block from the CISD leg), stop, targets and risk plan. A sweep alone is not a reversal. | 15m |
 
+## Second entry type: accumulation and distribution (Varis)
+
+Steps 5-9 are one way in. Varis teaches a second one: inside the zone, price goes
+sideways on the 1-hour (equal highs and equal lows), then a candle body closes out
+of that range in your direction. The bot then marks READY with the entry at the
+nearest order block inside the range and the stop past the whole range.
+
+## Stop loss with room, and spread (Varis)
+
+"No more tight stop loss." The stop sits past the high (low) that took the
+liquidity, plus 0.1 of a 4-hour ATR of room, plus the live spread from the Deriv
+feed. READY alerts also show a safer stop that covers the whole zone, with its
+reward, so you can choose. Lot size always follows the stop you see.
+
 ## Every zone, every timeframe (Varis)
 
 - **Order blocks first:** a zone starts with the 4H order block (the last opposite candle before the
@@ -146,7 +160,7 @@ on the chart) only after the sweep, failure to swing and CISD.
 - 👀 approaching a zone
 - 🟡 price is in the zone
 - 🟠 CISD done, nearly ready
-- 🟢 **READY**: entry, stop loss, tight stop, T1, T2, risk-to-reward, lot size + chart
+- 🟢 **READY**: entry, stop loss (with room and spread), a safer stop covering the whole zone, T1, T2, risk-to-reward, lot size + chart
 - 🔵 price reached the entry block
 - 🔴 zone or setup broken
 
