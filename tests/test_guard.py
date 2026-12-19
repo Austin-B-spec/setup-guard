@@ -4,7 +4,7 @@ import pytest
 from guard.confirm import confirm
 from guard.plan import build_plan
 from guard.poi import find_poi, read_trend
-from guard.structure import Bos, bos_events, mirror, trend_from_streak
+from guard.structure import Bos, bos_events, external_pivots, mirror, pivots, trend_from_streak
 from guard.oanda import instrument
 from guard.mt5feed import broker_symbol, make_feed
 
@@ -59,6 +59,19 @@ def test_wick_only_break_is_not_bos():
     rows = [(10, 11, 9, 10)] * 3 + [(10, 10.5, 7, 9.5), (9.5, 10, 9, 9.8), (9.8, 10, 9.4, 9.9),
                                     (9.9, 10, 9.6, 9.7), (9.7, 9.9, 6.5, 9.6)]  # wick below 7
     assert not [e for e in bos_events(bars(rows)) if e.dir == "down"]
+
+
+def test_external_swings_filter_small_internal_4h_pullbacks():
+    # Large range boundaries with a small nested zigzag: all local turns remain
+    # available as pivots, but only the large legs define external structure.
+    rows = [(100, 101, 99, 100)] * 20
+    closes = [100, 104, 109, 114, 120, 117, 118, 116, 117, 114, 110, 105, 100, 96, 92, 88, 84, 80, 82, 84]
+    df = bars([(x, x + 0.5, x - 0.5, x) for x in closes])
+    raw_highs, raw_lows = pivots(df, 1)
+    ext_highs, ext_lows = external_pivots(df, 1, min_leg_atr=1.0)
+    assert len(raw_highs) > len(ext_highs)
+    assert len(raw_lows) > len(ext_lows)
+    assert ext_highs and ext_lows
 
 
 def test_not_reached_zone():
@@ -181,10 +194,10 @@ def test_broker_presets_switch_with_one_name():
     assert broker_symbol("US Tech 100", cfg) == "USTECm"
 
 
-def test_config_default_is_free_deriv(monkeypatch):
+def test_config_defaults_to_oanda_with_deriv_fallback(monkeypatch):
     import yaml
     cfg = yaml.safe_load(open("config.yml"))
-    assert cfg["data_source"] == "deriv"
+    assert cfg["data_source"] == "oanda"
     assert cfg["mt5"]["broker"] == "IC Markets"            # ready if he switches to mt5
     assert broker_symbol("XAGUSD", cfg["mt5"]) == "XAGUSD"
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
@@ -311,6 +324,27 @@ def test_gemini_looks_at_four_chart_pictures(monkeypatch, tmp_path):
     assert seen[-1].get_header("X-goog-api-key") == "free-key"
     assert "gemini-3.5-flash-lite" in seen[-1].full_url
     assert "1:3" in body["systemInstruction"]["parts"][0]["text"]
+
+
+def test_gemini_fallback_uses_current_models_and_reports_failure_detail(monkeypatch):
+    import io, json, urllib.request
+    from guard import vision
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    seen = []
+
+    def unavailable(req, timeout=0):
+        seen.append(req.full_url)
+        if len(seen) == 1:
+            raise TimeoutError("slow")
+        body = io.BytesIO(json.dumps({"error": {"message": "temporary capacity issue"}}).encode())
+        raise urllib.error.HTTPError(req.full_url, 503, "unavailable", {}, body)
+
+    monkeypatch.setattr(urllib.request, "urlopen", unavailable)
+    assert vision._ask_gemini([], "check") is None
+    assert [url.rsplit("/models/", 1)[1].split(":", 1)[0] for url in seen] == [
+        "gemini-3.8-flash", "gemini-3.5-flash-lite",
+    ]
+    assert "temporary capacity issue" in vision.LAST_ERROR
 
 
 def test_bad_gemini_answer_means_no_check(monkeypatch, tmp_path):
@@ -525,17 +559,16 @@ def test_six_hour_used_only_when_four_hour_is_unclear(monkeypatch):
         t = real(d, frame)
         if gap == pd.Timedelta(hours=4):
             t.update(choppy=True)          # pretend the 4-hour has no clear structure
+        else:
+            t.update(choppy=False, structure_clear=True, structure="down", bias="down",
+                     direction="sell")  # a clear fallback read is available
         return t
 
     monkeypatch.setattr(main, "read_trend", fake_trend)
     res = asyncio.run(main.scan_market(FakeFeed(), "frxXAUUSD", "XAUUSD", cfg))
     assert len(seen) >= 2                               # 4-hour first, then a fallback chart
-    auto = [x for x in res if "conf" in x and x["poi"].get("source") == "auto"]
-    assert auto, "the 6-hour/8-hour fallback should still find a zone"
-    if auto:
-        assert auto[0]["trend"]["zone_tf"] in ("H6", "H8")
-        full, _ = main.message(auto[0], "new_zone")
-        assert "The 4H had no clear structure" in full
+    assert res[0]["trend"]["structure_tf"] in ("H6", "H8")
+    assert res[0]["trend"]["zone_tf"] == "H4"
 
 
 def test_alert_says_which_zone_and_what_comes_next():
@@ -547,7 +580,7 @@ def test_alert_says_which_zone_and_what_comes_next():
                  "checks": {}, "draw": 3420.0, "bos_level": 3500.0, "atr_h4": 20.0},
          "conf": {"step": 4, "notes": [], "tf": "M30"}}
     full, _ = main.message(r, "in_zone")
-    assert "Zone 2 of 3" in full and "fair value gap · 4H" in full
+    assert "Zone 2 of 3" in full and "fair value gap · H4 POI" in full
     assert "broke through 1 nearer zone" in full
     assert "next zone: 3,700.00 - 3,720.00" in full
     assert "30-minute" in full
@@ -615,20 +648,22 @@ def _ob_frame(gap_top_of_next):
     """Bar 1 is the order block (last up candle), bar 2 the impulsive drop."""
     rows = [(101, 102, 100, 101), (100, 105, 99, 104), (104, 104.5, 89, 90),
             (90, gap_top_of_next, 85, 86), (86, 87, 84, 85)]
-    return bars(rows)
+    df = bars(rows)
+    df["time"] = pd.date_range("2026-11-27 00:00", periods=len(rows), freq="1h", tz="UTC")
+    return df
 
 
 def test_small_fair_value_gap_joins_the_order_block():
-    from guard.poi import _with_small_fvg
+    from guard.poi import _with_small_h1_fvg
     df = _ob_frame(98.5)            # gap 98.5-99 = 0.5, order block 99-105 = 6
-    bottom, merged, big = _with_small_fvg(df, 1, 105.0, 99.0)
+    bottom, merged, big = _with_small_h1_fvg(df, df["time"].iloc[1], 105.0, 99.0)
     assert merged and bottom == 98.5 and big is None
 
 
 def test_big_fair_value_gap_stays_out_of_the_zone():
-    from guard.poi import _with_small_fvg
+    from guard.poi import _with_small_h1_fvg
     df = _ob_frame(93.0)            # gap 93-99 = 6, as big as the order block
-    bottom, merged, big = _with_small_fvg(df, 1, 105.0, 99.0)
+    bottom, merged, big = _with_small_h1_fvg(df, df["time"].iloc[1], 105.0, 99.0)
     assert not merged and bottom == 99.0     # zone = order block only, kept moderate
     assert big == (93.0, 99.0)               # the big gap is kept to watch for a reaction
 
@@ -688,7 +723,7 @@ def test_only_high_probability_gets_alerts_the_rest_is_worth_watching():
     text, sig = main.watch_digest(rs)
     assert "Worth watching" in text and "GBPJPY" in text and "XAUUSD" not in text
     s = main.summary(rs, [])
-    assert s.index("HIGH PROBABILITY") < s.index("WORTH WATCHING")
+    assert s.index("DAILY + STRUCTURE ALIGNED") < s.index("WORTH WATCHING")
     assert "EURUSD" not in s and "nothing worth your time" in s
 
 
@@ -736,6 +771,93 @@ def test_alert_shows_strength_and_big_gap_to_watch():
     full, _ = main.message(r, "in_zone")
     assert "Strong order block" in full
     assert "Big fair value gap at 3,600.00 - 3,650.00" in full and "stays the order block" in full
+
+
+# ---- Varis: accumulation and distribution entry, roomy stop, spread ----
+from guard.confirm import accumulation  # noqa: E402
+
+# 1-hour: price comes up into the 100-110 zone, goes sideways 102-106
+# (equal highs and equal lows), then a body closes below the range
+ACC = [
+    (95, 97, 94, 96), (96, 99, 95, 98.5), (98.5, 103, 98, 102.5),
+    (102.5, 106, 102, 105.5), (105.5, 105.8, 103, 103.5), (103.5, 104, 102.1, 102.4),
+    (102.4, 105, 102.2, 104.8), (104.8, 106, 104, 104.2), (104.2, 104.5, 102, 102.6),
+    (102.6, 105.9, 102.4, 105.6), (105.6, 105.7, 103.5, 103.8),
+    (103.8, 104, 99, 99.5),   # breakout: body closes below 102
+    (99.5, 100, 97, 97.5),
+]
+
+
+def test_accumulation_entry_sell():
+    r = accumulation("sell", bars(ACC), ZONE)
+    assert r["step"] == 9 and r["type"] == "accumulation"
+    assert r["protected"] == 106.0 and r["accumulation_low"] == 102.0
+    b = r["entry_block"]
+    assert 102 <= b["bottom"] < b["top"] <= 106
+
+
+def test_accumulation_buy_is_mirror():
+    zb = {"top": -100.0, "bottom": -110.0, "atr_h4": 5.0}
+    r = accumulation("buy", mirror(bars(ACC)), zb)
+    assert r["step"] == 9
+    assert r["protected"] == -106.0 and r["accumulation_low"] == -106.0
+    assert r["accumulation_high"] == -102.0
+
+
+def test_no_accumulation_without_breakout():
+    assert accumulation("sell", bars(ACC[:11]), ZONE)["step"] < 9
+
+
+def test_accumulation_invalid_when_back_above():
+    rows = ACC + [(97.5, 107, 97, 106.5)]
+    assert accumulation("sell", bars(rows), ZONE)["step"] < 9
+
+
+def test_stop_has_room_and_spread():
+    r = confirm("sell", bars(SELL_PATH), ZONE)
+    h4 = bars([(90, 91, 89, 90), (90, 92, 88, 89), (89, 90, 85, 86), (86, 88, 84, 87), (87, 89, 86, 88)])
+    acct = {"balance": 100, "risk_pct": 2}
+    a = build_plan("sell", r, ZONE, h4, {}, acct)
+    b = build_plan("sell", r, ZONE, h4, {"spread": 0.3}, acct)
+    assert a["stop"] == pytest.approx(r["protected"] + 0.5)   # 0.1 x 4H ATR of room
+    assert b["stop"] == pytest.approx(a["stop"] + 0.3)        # plus the spread
+    assert a["stop_zone"] == pytest.approx(110.5)             # covers the whole zone
+
+
+# ---- external vs internal structure (his AUDUSD 4H example) ----
+from guard.structure import structural_bos_events  # noqa: E402
+
+
+def _walk(points, start=100.0):
+    """Candles that walk through the given closes, each about 1.0 tall."""
+    rows, p = [], start
+    for q in points:
+        o, c = p, q
+        rows.append((o, max(o, c) + 0.2, min(o, c) - 0.2, c))
+        p = q
+    return rows
+
+
+def test_small_4h_pullback_is_internal_not_a_lower_high():
+    # drop, a tiny 0.6 bounce (internal), lower, a real 4-point rally (external
+    # lower high), then a body close under the leg low = break of structure
+    closes = ([99, 98, 97, 96, 95, 94, 93, 92] + [92.6, 92.4] +       # tiny bounce
+              [91, 90, 89, 88] + [89, 90, 91, 92] +                   # real pullback to 92
+              [91, 90, 89, 88, 87.5])
+    df = bars(_walk(closes))
+    ev = structural_bos_events(df, 1.0)
+    downs = [e for e in ev if e.dir == "down"]
+    assert downs, "the close under the leg low is a break of structure"
+    last = downs[-1]
+    assert df["high"].iloc[last.origin_idx] == pytest.approx(92.2)   # the real rally high
+    # the tiny bounce at bar 8-9 never becomes a structure point
+    assert all(not (8 <= e.origin_idx <= 9) for e in ev)
+
+
+def test_wick_under_the_low_is_not_a_break():
+    closes = [99, 98, 97, 96, 95, 94, 93, 92, 93, 94, 95, 96]
+    rows = _walk(closes) + [(96, 96.2, 91.0, 95.5)]   # wick only below 91.8
+    assert [e for e in structural_bos_events(bars(rows), 1.0) if e.dir == "down"] == []
 
 
 def test_vault_round_trip(tmp_path, monkeypatch):

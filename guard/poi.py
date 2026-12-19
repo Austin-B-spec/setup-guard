@@ -7,87 +7,101 @@ and flipping the answers back.
 import pandas as pd
 
 from .structure import (atr, bearish_fvgs, bos_events, last_bullish_candle,
-                        mirror, pivots, trend_bias, trend_from_streak)
+                        external_pivots, mirror, pivots, trend_bias, trend_from_streak)
 
 
 def read_trend(d1: pd.DataFrame, h4: pd.DataFrame, n: int = 2, min_streak: int = 3) -> dict:
-    """Step 1 + 2 on the Daily (falls back to 4H when the Daily has too few breaks).
+    """Read the Daily leg first, then the selected structure timeframe.
 
-    Varis (Market Structure and Trend / Directional Bias videos):
-    - STRUCTURE = the latest direction of breaks (short-term bias). One break
-      against it is a likely trap; it flips after two in a row the other way.
-    - TREND = structure in one direction over time: 3-4 breaks in a row
-      (long-term bias).
-    - Structure and trend agree  -> high probability setup.
-      They disagree              -> low probability (still tradable, flagged)."""
-    for tf, df in (("D1", d1), ("H4", h4)):
-        ev = bos_events(df, n)
-        if len(ev) < 2:
-            continue
-        bias, against, choppy = trend_bias(ev)
-        trend_dir, streak = trend_from_streak(ev, min_streak)
-        last_in_trend = next((e for e in reversed(ev) if e.dir == bias), None)
-        return {
-            "structure": bias,                # short-term bias (latest structure)
-            "trend": trend_dir,               # long-term bias (3+ breaks one way)
-            "streak": streak,
-            "aligned": trend_dir == bias,     # True = high probability
-            "tf": tf,
-            "bias": bias,                     # "up" / "down"
-            "direction": "buy" if bias == "up" else "sell",
-            "choch_against": against,         # 1 = one break against trend (likely trap)
-            "choppy": choppy,
-            "bos_level": last_in_trend.level if last_in_trend else None,
-            "bos_time": str(df["time"].iloc[last_in_trend.i]) if last_in_trend else None,
-        }
-    return {"tf": None, "bias": None, "direction": None, "choppy": True,
-            "structure": None, "trend": None, "streak": 0, "aligned": False,
-            "choch_against": 0, "bos_level": None, "bos_time": None}
+    ``h4`` is normally the 4-hour frame. The scanner may pass 6-hour or 8-hour
+    data only when 4-hour structure is unclear. Daily direction remains
+    separate context; it is never substituted for the structure read.
+    """
+    daily_events = bos_events(d1, n, external=True)
+    daily_leg = daily_events[-1].dir if daily_events else None
+
+    events = bos_events(h4, n, external=True)
+    bias, against, choppy = trend_bias(events)
+    clear = len(events) >= 2 and not choppy
+    structure = bias if clear else None
+    structure_trend, streak = trend_from_streak(events, min_streak)
+    last_bos = events[-1] if events else None
+    return {
+        "daily_direction": daily_leg,
+        "trend": daily_leg,
+        "structure": structure,
+        "structure_trend": structure_trend,
+        "streak": streak,
+        "aligned": bool(daily_leg and structure and daily_leg == structure),
+        "tf": "D1",
+        "structure_tf": None,
+        "bias": structure,
+        "direction": "buy" if structure == "up" else "sell" if structure == "down" else None,
+        "choch_against": against,
+        "choppy": choppy,
+        "structure_clear": clear,
+        "bos_level": last_bos.level if last_bos else None,
+        "bos_time": str(h4["time"].iloc[last_bos.i]) if last_bos else None,
+    }
 
 
 def _refine_with_h1(h1: pd.DataFrame, ob_time, top: float, bottom: float):
-    """Refine the 4H order block to the 1H candle that made the high
-    (rulebook: POI on 4H, refined down to 1H)."""
+    """Refine a higher-timeframe order block using its constituent 1H candles."""
     if h1 is None or h1.empty:
         return None
     win = h1[(h1["time"] >= ob_time) &
-             (h1["time"] < ob_time + pd.Timedelta(hours=8))].reset_index(drop=True)
+             (h1["time"] < ob_time + pd.Timedelta(hours=4))].reset_index(drop=True)
     if win.empty:
         return None
-    hi = int(win["high"].idxmax())
-    j = last_bullish_candle(win, hi, back=4)
+    # The parent OB candle is dissected on H1 only. Use the strongest opposing
+    # H1 body as the displacement candle and its last bullish candle as the OB.
+    bearish = [i for i, row in win.iterrows() if row["close"] < row["open"]]
+    if not bearish:
+        return None
+    impulse = max(bearish, key=lambda i: float(win["open"].iloc[i] - win["close"].iloc[i]))
+    bullish = [i for i in range(impulse) if win["close"].iloc[i] > win["open"].iloc[i]]
+    if not bullish:
+        return None
+    j = bullish[-1]
     r_bottom = float(win["low"].iloc[j])
-    r_top = max(float(win["high"].iloc[j]), float(win["high"].iloc[hi]))
-    tol = (top - bottom) * 0.05
-    if not (bottom - tol <= r_bottom < r_top <= top + tol):
+    r_top = float(win["high"].iloc[j])
+    if not (bottom <= r_bottom < r_top <= top):
         return None
     return r_bottom, r_top, win["time"].iloc[j]
 
 
-# Your trading book: the POI is the ORDER BLOCK (last up candle before the drop
-# that broke structure). Its fair value gap joins the zone only when the gap is
-# small - here, no bigger than half the order block - so zones stay moderate.
+# A small 1H fair value gap near a refined 1H order block can join the POI.
+# Higher-timeframe gaps are not merged into the order-block zone.
 FVG_MERGE_MAX = 0.5
 
 
-def _adjoining_fvg(h4, ob):
-    """The gap the impulse left right under a sell order block: (bottom, top) or None."""
-    H, L = h4["high"].to_numpy(), h4["low"].to_numpy()
-    q = ob + 1
-    if q + 1 < len(h4) and L[q - 1] > H[q + 1]:
-        return float(H[q + 1]), float(L[q - 1])
-    return None
-
-
-def _with_small_fvg(h4, ob, top, bottom):
-    """Add the order block's own gap to the zone only if it is small.
-    Returns (bottom, merged, big_gap): a big gap stays out of the zone and comes
-    back as (bottom, top) to watch for a reaction - price rarely fills it all the
-    way down to the order block."""
-    gap = _adjoining_fvg(h4, ob)
-    if gap and gap[0] < bottom and (gap[1] - gap[0]) <= FVG_MERGE_MAX * (top - bottom):
-        return gap[0], True, None
-    return bottom, False, gap
+def _with_small_h1_fvg(h1, ob_time, top, bottom):
+    """Merge a nearby small 1H bearish FVG into a refined sell OB, if present."""
+    if h1 is None or h1.empty:
+        return bottom, False, None
+    win = h1[(h1["time"] >= ob_time) &
+             (h1["time"] < ob_time + pd.Timedelta(hours=12))].reset_index(drop=True)
+    if len(win) < 3:
+        return bottom, False, None
+    H, L = win["high"].to_numpy(), win["low"].to_numpy()
+    ob_height = top - bottom
+    nearest_big_gap = None
+    for q in range(1, len(win) - 1):
+        if L[q - 1] <= H[q + 1]:
+            continue
+        gap_bottom, gap_top = float(H[q + 1]), float(L[q - 1])
+        gap_size = gap_top - gap_bottom
+        distance = max(0.0, bottom - gap_top)
+        # "Near" means touching/overlapping the OB or no farther away than
+        # one OB height. The gap must also be no larger than half the OB.
+        near_ob = gap_bottom < bottom and gap_bottom <= top and distance <= ob_height
+        if not near_ob:
+            continue
+        if gap_size <= FVG_MERGE_MAX * ob_height:
+            return min(bottom, gap_bottom), True, None
+        if nearest_big_gap is None or distance < nearest_big_gap[0]:
+            nearest_big_gap = (distance, (gap_bottom, gap_top))
+    return bottom, False, nearest_big_gap[1] if nearest_big_gap else None
 
 
 # a zone is an order block INSIDE premium/discount, never the whole half:
@@ -102,6 +116,65 @@ def _swept_liquidity(h4, i, start, n=1):
     sh, _ = pivots(h4, n)
     prior = [j for j in sh if start <= j < i - n]
     return bool(prior) and bool(H[i] > H[prior[-1]])
+
+
+def _bos_origin_index(h4, event, n=2):
+    """External swing high that originated the final bearish BOS.
+
+    ``event.swing_idx`` is the swing LOW that got broken. The BOS-origin high
+    is the highest confirmed external pivot after that low and before the
+    body-close break. The displacement/BOS candle itself is never a swing
+    origin. Small pivots remain internal structure and do not replace it.
+    """
+    if getattr(event, "origin_idx", -1) >= 0:
+        return event.origin_idx  # structural read already knows the delivering high
+    hi = h4["high"].to_numpy()
+    start = max(0, min(event.swing_idx + 1, event.i))
+    end = max(start, event.i)  # exclusive: do not count the BOS candle
+    highs, _ = external_pivots(h4, n)
+    candidates = [k for k in highs if start < k < end and k + n < event.i]
+    if candidates:
+        return max(candidates, key=lambda k: hi[k])
+    # A short history may contain no confirmed external pivot in the leg. A
+    # pre-break high is a conservative fallback; it can never be the BOS bar.
+    return start + int(hi[start:end].argmax()) if end > start else start
+
+
+def _frame_hours(tf):
+    return int(tf[1:]) if isinstance(tf, str) and tf.startswith("H") else 4
+
+
+def _frame_extreme_index(source, candle_time, duration_hours, column, highest):
+    """Map a selected-structure candle to its H4 constituent candle."""
+    times = pd.to_datetime(source["time"], utc=True)
+    start = pd.Timestamp(candle_time)
+    start = start.tz_localize("UTC") if start.tzinfo is None else start.tz_convert("UTC")
+    end = start + pd.Timedelta(hours=duration_hours)
+    ids = [i for i, t in enumerate(times) if start <= t < end]
+    if ids:
+        vals = source[column].to_numpy()
+        return max(ids, key=lambda i: vals[i]) if highest else min(ids, key=lambda i: vals[i])
+    # Sparse feeds can omit a candle; use the nearest bar at or before the
+    # selected timeframe candle, while keeping the timeframe's actual range.
+    prior = [i for i, t in enumerate(times) if t <= start]
+    return prior[-1] if prior else 0
+
+
+def _index_at_or_after(df, candle_time):
+    times = pd.to_datetime(df["time"], utc=True)
+    t = pd.Timestamp(candle_time)
+    t = t.tz_localize("UTC") if t.tzinfo is None else t.tz_convert("UTC")
+    ids = [i for i, value in enumerate(times) if value >= t]
+    return ids[0] if ids else len(df) - 1
+
+
+def _frame_last_index(source, candle_time, duration_hours):
+    times = pd.to_datetime(source["time"], utc=True)
+    start = pd.Timestamp(candle_time)
+    start = start.tz_localize("UTC") if start.tzinfo is None else start.tz_convert("UTC")
+    end = start + pd.Timedelta(hours=duration_hours)
+    ids = [i for i, t in enumerate(times) if start <= t < end]
+    return ids[-1] if ids else _index_at_or_after(source, start)
 
 
 def _impulsive(h4, start, end, n=2):
@@ -140,68 +213,98 @@ def _supply_zones(h4, leg_hi, leg_lo, a):
     return out
 
 
-def _sell_poi(d1, h4, h1, n=2):
-    ev = [e for e in bos_events(h4, n) if e.dir == "down"]
+def _sell_poi(d1, h4, h1, n=2, structure_df=None, structure_tf="H4"):
+    structure_df = structure_df if structure_df is not None else h4
+    ev = [e for e in bos_events(structure_df, n, external=True) if e.dir == "down"]
     if not ev:
         return None
     e = ev[-1]
     H, L, C = h4["high"].to_numpy(), h4["low"].to_numpy(), h4["close"].to_numpy()
-    seg = h4.iloc[e.swing_idx:e.i + 1]
-    leg_hi = int(seg["high"].idxmax())
-    ob = last_bullish_candle(h4, leg_hi)
+    SH, SL = structure_df["high"].to_numpy(), structure_df["low"].to_numpy()
+    # The BOS event stores the broken external swing low. Find the external
+    # pullback high which led into the body-close break.
+    leg_hi = _bos_origin_index(structure_df, e, n)
+    origin_time = structure_df["time"].iloc[leg_hi]
+    origin_idx = (leg_hi if structure_tf == "H4" else
+                  _frame_extreme_index(h4, origin_time, _frame_hours(structure_tf), "high", True))
+    ob = last_bullish_candle(h4, origin_idx)
+    if float(h4["close"].iloc[ob]) <= float(h4["open"].iloc[ob]):
+        return None
     # refine to the next candle if it swept the OB candle and left a gap
     if ob + 2 < len(h4) and H[ob + 1] > H[ob] and L[ob] > H[ob + 2]:
         ob = ob + 1
-    top, bottom = float(max(H[ob], H[leg_hi])), float(L[ob])
+    # This OB is the last opposing candle at the BOS-origin high. Its wick
+    # bounds the H4 zone; if broad, the existing H1 refinement narrows it.
+    # The range high is a separate structure level. Never stretch an order
+    # block up to that high: that turns the impulse leg into a fake-wide POI.
+    top, bottom = float(H[ob]), float(L[ob])
+    parent_height = top - bottom
     ob_time = h4["time"].iloc[ob]
+    parent_ob_time = ob_time
+    parent_height = top - bottom
     refined = _refine_with_h1(h1, ob_time, top, bottom)
+    merged, big_gap = False, None
+    poi_tf = "H4"
     if refined:
-        bottom, top, ob_time = refined[0], max(refined[1], float(H[leg_hi])), refined[2]
-    bottom, merged, big_gap = _with_small_fvg(h4, ob, top, bottom)
+        bottom, top, ob_time = refined
+        bottom, merged, big_gap = _with_small_h1_fvg(h1, ob_time, top, bottom)
+        poi_tf = "H1"
 
     # --- the 5 order block checks ---
     checks = {}
     checks["broke_structure"] = True  # by construction: its leg made the last bearish BOS
     prev = max(ob - 1, 0)
-    checks["swept_prev_wick"] = bool(max(H[ob], H[leg_hi]) > H[prev])
-    checks["left_fvg"] = bool(bearish_fvgs(h4, ob, e.i + 1))
+    checks["swept_prev_wick"] = bool(H[ob] > H[prev])
+    bos_source_idx = (e.i if structure_tf == "H4" else
+                      _frame_last_index(h4, structure_df["time"].iloc[e.i],
+                                        _frame_hours(structure_tf)))
+    checks["left_fvg"] = bool(bearish_fvgs(h4, ob, bos_source_idx + 1))
     # True trading range (Varis): from the high that caused the most recent
     # break of structure to the low made after that break, before the pullback.
     # Everything outside it is noise. Sells only come from its PREMIUM half
     # (above 50%), buys from its DISCOUNT half. The range high is the
     # invalidation point, the range low the final target.
-    rng_hi = float(H[leg_hi])
-    rng_lo = float(L[leg_hi:].min())
+    rng_hi = float(SH[leg_hi])
+    rng_lo = float(SL[e.i:].min())
     eq = (rng_hi + rng_lo) / 2
     mid = (top + bottom) / 2
     checks["in_premium"] = bool(bottom > eq)  # the whole zone sits in premium
-    checks["moderate_size"] = bool(top - bottom <= MAX_ZONE_OF_RANGE * (rng_hi - rng_lo))
+    max_zone_height = MAX_ZONE_OF_RANGE * (rng_hi - rng_lo)
+    refinement_required = parent_height > max_zone_height
+    checks["moderate_size"] = bool(
+        top - bottom <= max_zone_height and (not refinement_required or poi_tf == "H1"))
     # liquidity in front: a swing high (or equal highs) below the zone, formed after it
     sh, _ = pivots(h4, 1)
-    checks["liquidity_in_front"] = bool([k for k in sh if k > leg_hi + 1 and H[k] < bottom])
+    checks["liquidity_in_front"] = bool([k for k in sh if k > origin_idx + 1 and H[k] < bottom])
 
     # zone health
     a = atr(h4)
-    dead = bool((C[leg_hi + 1:] > top).any())
-    far = [i for i in range(leg_hi + 1, len(h4)) if H[i] < bottom - a]
-    tapped_before = bool(far) and bool((H[leg_hi + 2:far[-1] + 1] >= bottom).any())
-    draw = float(L[leg_hi:].min())  # where the BOS leg reached = draw on liquidity
+    dead = bool((C[ob + 1:] > top).any())
+    far = [i for i in range(ob + 1, len(h4)) if H[i] < bottom - a]
+    tapped_before = bool(far) and bool((H[ob + 1:far[-1] + 1] >= bottom).any())
+    draw = rng_lo  # the post-BOS low is the draw on liquidity
     return {
         "top": top, "bottom": bottom, "ob_time": str(ob_time),
-        "bos_level": e.level, "draw": draw, "checks": checks,
+        "parent_ob_time": str(parent_ob_time), "poi_tf": poi_tf,
+        "bos_level": e.level, "bos_time": str(structure_df["time"].iloc[e.i]),
+        "origin_time": str(origin_time), "structure_tf": structure_tf,
+        "draw": draw, "checks": checks,
         "range_high": rng_hi, "range_low": rng_lo, "range_eq": eq,
         # zone in the top quarter of the range = the "best possible price"
         "extreme": bool(mid >= rng_lo + 0.75 * (rng_hi - rng_lo)),
+        "refinement_required": refinement_required, "parent_height": parent_height,
+        "origin_level": rng_hi,
         "valid": all(checks.values()), "dead": dead,
         "tapped_before": tapped_before, "atr_h4": a, "fvg_merged": merged,
-        "watch_fvg": big_gap, "swept_liquidity": _swept_liquidity(h4, leg_hi, max(leg_hi - 40, 0)),
+        "watch_fvg": big_gap, "swept_liquidity": _swept_liquidity(h4, origin_idx, max(origin_idx - 40, 0)),
     }
 
 
-def find_poi(direction, d1, h4, h1=None, n=2):
+def find_poi(direction, d1, h4, h1=None, n=2, *, structure_df=None, structure_tf="H4"):
     if direction == "sell":
-        return _sell_poi(d1, h4, h1, n)
-    p = _sell_poi(mirror(d1), mirror(h4), mirror(h1) if h1 is not None else None, n)
+        return _sell_poi(d1, h4, h1, n, structure_df, structure_tf)
+    p = _sell_poi(mirror(d1), mirror(h4), mirror(h1) if h1 is not None else None,
+                  n, mirror(structure_df) if structure_df is not None else None, structure_tf)
     return _flip(p) if p else None
 
 
@@ -211,6 +314,7 @@ def _flip(p):
     p["bos_level"], p["draw"] = -p["bos_level"], -p["draw"]
     p["range_high"], p["range_low"] = -p["range_low"], -p["range_high"]
     p["range_eq"] = -p["range_eq"]
+    p["origin_level"] = p["range_low"]
     if p.get("watch_fvg"):
         b, t = p["watch_fvg"]
         p["watch_fvg"] = (-t, -b)
@@ -222,48 +326,64 @@ def _overlap(a, b):
     return inter > 0.5 * min(a["top"] - a["bottom"], b["top"] - b["bottom"])
 
 
-def _sell_zones(d1, h4, h1, n=2):
+def _sell_zones(d1, h4, h1, n=2, structure_df=None, structure_tf="H4"):
     """Every POI inside the last bearish break-of-structure leg, nearest to price first.
 
     Varis (How To Choose The Right POI): you can't predict which POI price will
     use - order block, fair value gap or another block. Watch each one for the
     15-minute confirmation; if price runs straight through a zone, it's done and
     the next zone up is the one to watch."""
-    main = _sell_poi(d1, h4, h1, n)
+    structure_df = structure_df if structure_df is not None else h4
+    main = _sell_poi(d1, h4, h1, n, structure_df, structure_tf)
     if not main:
         return []
     main["kind"] = "order block (extreme)"
     zones = [main]
-    ev = [e for e in bos_events(h4, n) if e.dir == "down"]
+    ev = [e for e in bos_events(structure_df, n, external=True) if e.dir == "down"]
     e = ev[-1]
     H, L, C = h4["high"].to_numpy(), h4["low"].to_numpy(), h4["close"].to_numpy()
-    seg = h4.iloc[e.swing_idx:e.i + 1]
-    leg_hi = int(seg["high"].idxmax())
-    leg_lo = leg_hi + int(L[leg_hi:].argmin())
+    SH, SL = structure_df["high"].to_numpy(), structure_df["low"].to_numpy()
+    leg_hi = _bos_origin_index(structure_df, e, n)
+    leg_lo = e.i + int(SL[e.i:].argmin())
+    origin_time = structure_df["time"].iloc[leg_hi]
+    low_time = structure_df["time"].iloc[leg_lo]
+    source_start = (leg_hi if structure_tf == "H4" else
+                    _frame_extreme_index(h4, origin_time, _frame_hours(structure_tf), "high", True))
+    source_end = (leg_lo if structure_tf == "H4" else
+                  _frame_extreme_index(h4, low_time, _frame_hours(structure_tf), "low", False))
     a = main["atr_h4"]
     sh, _ = pivots(h4, 1)
     cands = []
-    impulsive = _impulsive(h4, leg_hi, leg_lo)
+    impulsive = _impulsive(h4, source_start, source_end)
     if impulsive:
         # no structure on the way down: price tends to come back to a fair value
         # gap and carry on, so the gaps come first here (your trading book)
-        for q, g_bot, g_top in bearish_fvgs(h4, leg_hi + 1, max(leg_lo - 1, leg_hi + 1)):
+        for q, g_bot, g_top in bearish_fvgs(h4, source_start + 1, max(source_end - 1, source_start + 1)):
             cands.append(dict(start=q + 1, top=g_top, bottom=g_bot,
                               kind="fair value gap (impulsive move)", gap=True))
     # other order blocks: the last up candle before each lower high inside the leg,
     # only if the drop from it broke structure (closed below the low before it)
-    for k in [k for k in sh if leg_hi < k < leg_lo]:
+    for k in [k for k in sh if source_start < k < source_end]:
         ob = last_bullish_candle(h4, k)
-        if ob <= leg_hi:
+        if ob <= source_start or float(h4["close"].iloc[ob]) <= float(h4["open"].iloc[ob]):
             continue
-        prior_low = float(L[leg_hi + 1:k].min()) if k > leg_hi + 1 else float(L[leg_hi])
+        prior_low = float(L[source_start + 1:k].min()) if k > source_start + 1 else float(L[source_start])
         if not (C[k + 1:leg_lo + 1] < prior_low).any():
             continue  # its drop never broke structure: not an order block
-        top, bottom = float(max(H[ob], H[k])), float(L[ob])
-        bottom, _merged, big_gap = _with_small_fvg(h4, ob, top, bottom)
+        top, bottom = float(H[ob]), float(L[ob])
+        parent_height = top - bottom
+        ob_time = h4["time"].iloc[ob]
+        refined = _refine_with_h1(h1, ob_time, top, bottom)
+        merged, big_gap = False, None
+        poi_tf = "H4"
+        if refined:
+            bottom, top, ob_time = refined
+            bottom, merged, big_gap = _with_small_h1_fvg(h1, ob_time, top, bottom)
+            poi_tf = "H1"
         has_gap = bool(bearish_fvgs(h4, ob, min(ob + 4, len(h4) - 2)))
         cands.append(dict(start=ob, top=top, bottom=bottom, kind="order block", gap=has_gap,
-                          watch_fvg=big_gap, swept=_swept_liquidity(h4, k, leg_hi)))
+                          ob_time=ob_time, poi_tf=poi_tf, merged=merged, watch_fvg=big_gap,
+                          swept=_swept_liquidity(h4, k, leg_hi)))
     # supply zones: a second kind of POI, used only when no order block works
     for start, top, bottom in _supply_zones(h4, max(leg_hi - 3, 0), leg_lo, a):
         cands.append(dict(start=start, top=top, bottom=bottom, kind="supply zone", gap=True))
@@ -271,20 +391,25 @@ def _sell_zones(d1, h4, h1, n=2):
         start, top, bottom, kind, gap = cd["start"], cd["top"], cd["bottom"], cd["kind"], cd["gap"]
         if top <= bottom:
             continue
+        parent_height = float(cd.get("parent_height", top - bottom))
+        poi_tf = cd.get("poi_tf", "H4")
+        max_zone_height = MAX_ZONE_OF_RANGE * (main["range_high"] - main["range_low"])
         checks = {
-            "broke_structure": True,  # it sits inside the leg that broke structure
+            "broke_structure": True,  # its H4 displacement broke the prior leg low
             "left_fvg": gap,
             "in_premium": bool(bottom > main["range_eq"]),
-            "moderate_size": bool(top - bottom <= MAX_ZONE_OF_RANGE *
-                                  (main["range_high"] - main["range_low"])),
+            "moderate_size": bool(top - bottom <= max_zone_height and
+                                   (parent_height <= max_zone_height or poi_tf == "H1")),
             "liquidity_in_front": bool([j for j in sh if j > start and H[j] < bottom]),
         }
         z = {**{k: main[k] for k in ("bos_level", "draw", "range_high", "range_low",
                                       "range_eq", "atr_h4")},
-             "top": top, "bottom": bottom, "ob_time": str(h4["time"].iloc[start]),
+             "top": top, "bottom": bottom, "ob_time": str(cd.get("ob_time", h4["time"].iloc[start])),
+             "poi_tf": cd.get("poi_tf", "H4"),
              "checks": checks, "valid": all(checks.values()),
              "dead": bool((C[start + 1:] > top).any()), "tapped_before": False,
              "extreme": False, "kind": kind, "secondary": kind == "supply zone",
+             "fvg_merged": bool(cd.get("merged", False)),
              "watch_fvg": cd.get("watch_fvg"), "swept_liquidity": bool(cd.get("swept"))}
         if not any(_overlap(z, o) for o in zones):
             zones.append(z)
@@ -292,12 +417,14 @@ def _sell_zones(d1, h4, h1, n=2):
     return zones
 
 
-def find_pois(direction, d1, h4, h1=None, n=2):
+def find_pois(direction, d1, h4, h1=None, n=2, *, structure_df=None, structure_tf="H4"):
     """All the zones, nearest to price first, each with its own checks."""
     if direction == "sell":
-        return _sell_zones(d1, h4, h1, n)
+        return _sell_zones(d1, h4, h1, n, structure_df, structure_tf)
     zones = [_flip(p) for p in _sell_zones(mirror(d1), mirror(h4),
-                                           mirror(h1) if h1 is not None else None, n)]
+                                           mirror(h1) if h1 is not None else None, n,
+                                           mirror(structure_df) if structure_df is not None else None,
+                                           structure_tf)]
     for z in zones:
         if z.get("kind") == "supply zone":
             z["kind"] = "demand zone"
@@ -337,3 +464,4 @@ def check_manual_zone(direction, zone, h4):
             "checks": {"manual_zone": True}, "valid": True,
             "dead": bool(df["close"].iloc[-6:].gt(top).any()),
             "tapped_before": False, "atr_h4": a}
+

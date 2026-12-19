@@ -61,7 +61,11 @@ def _zone(ax, lo, hi, n, color="orange", label="POI"):
 
 def draw(r, path, bars_h4=120, bars_h1=120):
     frames = r.get("frames") or {}
-    h4, h1 = frames.get("H4"), frames.get("H1")
+    trend = r.get("trend") or {}
+    structure_tf = trend.get("structure_tf") or "H4"
+    structure_frame, h4, h1 = frames.get(structure_tf), frames.get("H4"), frames.get("H1")
+    if structure_frame is None:
+        structure_frame = h4
     if h4 is None or h1 is None or h4.empty or h1.empty:
         return None
     p, c, side = r["poi"], r.get("conf") or {}, r["direction"]
@@ -69,15 +73,20 @@ def draw(r, path, bars_h4=120, bars_h1=120):
     fig, (a4, a1) = plt.subplots(2, 1, figsize=(11, 10))
     fig.suptitle(f"{r['name']} {side.upper()} - Setup Guard", fontsize=12)
 
-    # 4-hour: POI + true trading range
-    _candles(a4, h4)
-    n4 = len(h4)
+    # Plot the timeframe used to read external structure. The POI itself is
+    # still sourced from the actual 4H candles and remains H4/H1 bounded.
+    structure_frame = structure_frame.tail(bars_h4).reset_index(drop=True)
+    _candles(a4, structure_frame)
+    n4 = len(structure_frame)
     _zone(a4, p["bottom"], p["top"], n4)
+    _level(a4, p.get("bos_level"), "last BOS", "#00bcd4", n4)
     _level(a4, p.get("range_high"), "range high", "#7f7f7f", n4, ":")
     _level(a4, p.get("range_low"), "range low", "#7f7f7f", n4, ":")
     _level(a4, p.get("range_eq"), "50%", "#9467bd", n4, ":")
-    tfname = {"H6": "6-hour", "H8": "8-hour"}.get((r.get("trend") or {}).get("zone_tf"), "4-hour")
-    a4.set_title(f"{tfname}: POI zone and true trading range", fontsize=10)
+    tfname = {"H4": "4-hour", "H6": "6-hour", "H8": "8-hour"}.get(structure_tf, "4-hour")
+    daily = trend.get("daily_direction") or "unclear"
+    structure = trend.get("structure") or "unclear"
+    a4.set_title(f"{tfname}: last BOS, POI and trading range · Daily {daily} / structure {structure}", fontsize=10)
 
     # 1-hour: POI + what happened inside it
     _candles(a1, h1)
@@ -98,7 +107,7 @@ def draw(r, path, bars_h4=120, bars_h1=120):
     i, j = _idx(h1, c.get("failed_swing_time")), _idx(h1, c.get("cisd_time"))
     if j is not None and c.get("cisd_level") is not None:
         a1.hlines(c["cisd_level"], i if i is not None else max(j - 4, 0), j, color="#8c564b", linewidth=2)
-        a1.annotate("CISD", (j, c["cisd_level"]), color="#8c564b", fontsize=9, weight="bold",
+        a1.annotate("Range break" if c.get("type") == "accumulation" else "CISD", (j, c["cisd_level"]), color="#8c564b", fontsize=9, weight="bold",
                     va="top" if mark_up else "bottom")
     b = c.get("entry_block")
     if b:
@@ -113,7 +122,7 @@ def draw(r, path, bars_h4=120, bars_h1=120):
             entry, stop, tp = pl.get("entry"), pl.get("stop"), pl.get("tp")
             note = ""
         else:
-            pv = planned_levels(side, p, frames.get("H4")) or {}
+            pv = planned_levels(side, p, structure_frame) or {}
             entry = (p["top"] + p["bottom"]) / 2
             stop, tp, note = pv.get("stop"), pv.get("tp"), " (planned)"
         _level(a1, entry, "Entry" + note, "#1f77b4", n1)
@@ -134,3 +143,4 @@ def draw(r, path, bars_h4=120, bars_h1=120):
 
 def safe_name(name):
     return name.replace(" ", "_").replace("/", "")
+

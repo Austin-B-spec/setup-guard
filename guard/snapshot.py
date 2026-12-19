@@ -16,14 +16,34 @@ def _r(x):
 def build(results, summary_text=""):
     markets = {}
     for r in results:
-        item = {"status": r.get("status"), "reason": r.get("reason"), "price": _r(r.get("price"))}
+        trend = r.get("trend") or {}
+        item = {"status": r.get("status"), "reason": r.get("reason"), "price": _r(r.get("price")),
+                "price_source": r.get("price_source") or trend.get("source")}
+        if r.get("liquidity"):
+            item["liquidity"] = r["liquidity"]
         if "conf" in r:
             p, t = r["poi"], r.get("trend") or {}
             item.update({
                 "side": r["direction"], "step": r["conf"].get("step"),
+                "confirmation_path": r["conf"].get("sweep_path"),
+                "bos_origin_sweep_level": _r(r["conf"].get("bos_origin_level")),
+                "confirmation_sweep_time": r["conf"].get("sweep_time"),
                 "poi_zone": [_r(p.get("bottom")), _r(p.get("top"))],
                 "draw_on_liquidity": _r(p.get("draw")),
                 "trend": t.get("trend"), "structure": t.get("structure"),
+                "daily_last_leg": t.get("daily_direction"),
+                "structure_timeframe": t.get("structure_tf"),
+                "price_source": t.get("source"),
+                "last_bos": {"level": _r(p.get("bos_level")), "time": p.get("bos_time"),
+                             "timeframe": p.get("bos_tf")},
+                "poi_timeframe": p.get("poi_tf"),
+                "small_1h_fvg_merged": bool(p.get("fvg_merged")),
+                "current_range": {"low": _r(p.get("range_low")),
+                                  "high": _r(p.get("range_high")),
+                                  "equilibrium": _r(p.get("range_eq"))},
+                "daily_structure_aligned": bool(t.get("aligned")),
+                # Kept for existing chat clients; this flag has always meant
+                # directional alignment, not a statistically measured chance.
                 "high_probability": bool(t.get("aligned")),
                 "zone_broke": bool(p.get("dead")), "valid": bool(r.get("valid")),
             })
@@ -31,7 +51,9 @@ def build(results, summary_text=""):
             if pl:
                 item["trade"] = {k: _r(pl.get(k)) for k in ("entry", "stop", "tp", "rr_tp")}
             else:
-                pv = planned_levels(r["direction"], p, (r.get("frames") or {}).get("H4"))
+                frames = r.get("frames") or {}
+                structure = (r.get("trend") or {}).get("structure_tf") or "H4"
+                pv = planned_levels(r["direction"], p, frames.get(structure, frames.get("H4")))
                 if pv:
                     item["planned"] = {k: _r(pv.get(k)) for k in ("stop", "tp", "rr_tp")}
             v = r.get("vision")
@@ -45,3 +67,4 @@ def build(results, summary_text=""):
 def write(path, results, summary_text=""):
     with open(path, "w") as f:
         json.dump(build(results, summary_text), f, indent=1)
+

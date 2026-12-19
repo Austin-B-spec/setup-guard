@@ -29,13 +29,14 @@ journal:
   enabled: true
   tell_missed: false   # true = also tell you when a READY setup never filled
 
-# Where prices come from (the bot falls back down this list per market):
-#   "deriv" = Deriv's free feed - FREE, no sign-up, the same prices as your
-#             Deriv MT5 chart (default)
+# Where prices come from (unsupported markets and feed failures fall back to Deriv):
+#   "oanda" = OANDA candles for supported forex/metals; Deriv for synthetics
+#             and other unsupported markets (default for the OANDA chart comparison)
+#   "deriv" = Deriv's free feed - FREE, no sign-up
 #   "mt5"   = another MT5 broker account (IC Markets, Exness, Goat ...) - see
 #             mt5: below; needs MetaApi (paid)
-#   "oanda" = OANDA prices (needs the OANDA_API_TOKEN secret)
-data_source: deriv
+# OANDA needs OANDA_API_TOKEN. If absent or a request fails, the scan falls back to Deriv.
+data_source: oanda
 
 # Your MT5 account. connect: "metaapi" = from the cloud, laptop can be off
 # (secrets METAAPI_TOKEN + METAAPI_ACCOUNT_ID). "terminal" = the MT5 app on a

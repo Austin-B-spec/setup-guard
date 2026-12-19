@@ -5,8 +5,10 @@ The 9 rules, in order (same as the Varis rulebook):
   2 Last break       a candle BODY closed past the last high/low
   3 Valid zone       a proper order block / gap (the "zone") passing its 5 checks
   4 Back in zone     price has come back into the zone
-  5 Fake-out         on the 15-min, price grabs a nearby high/low (liquidity sweep)
-  6 Fake-out confirmed  price breaks the level that started the fake-out
+  5 Fake-out         default: first-mitigation sweep of a fresh 15m swing. Alternate:
+                     sweep the swing that caused the last BOS and close back in the OB
+  6 Fake-out confirmed  default route only: price breaks the level that fed the sweep;
+                     BOS-origin route skips this and moves directly to failure to swing
   7 Failure to swing price pushes back but can't make a new high (sell) / low (buy)
   8 CISD             a body closes past the low (sell) / high (buy) that failure
                      to swing started from = change in state of delivery

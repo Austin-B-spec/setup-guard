@@ -73,6 +73,20 @@ class Feed:
             raise RuntimeError(msg["error"].get("message"))
         return msg.get("active_symbols", [])
 
+    async def spread(self, symbol: str):
+        """Live spread (ask minus bid) from one tick, or None. Varis: always
+        account for spread before a trade, so the stop sits past it."""
+        try:
+            msg = await asyncio.wait_for(self.call({"ticks": symbol}, retries=1), 15)
+            t = msg.get("tick") or {}
+            ask, bid = t.get("ask"), t.get("bid")
+            if ask is None or bid is None:
+                return None
+            gap = float(ask) - float(bid)
+            return gap if gap >= 0 else None
+        except Exception:  # spread is a nice-to-have, never a reason to fail
+            return None
+
     async def candles(self, symbol: str, tf: str, count: int) -> pd.DataFrame:
         msg = await self.call({
             "ticks_history": symbol, "end": "latest", "count": count,

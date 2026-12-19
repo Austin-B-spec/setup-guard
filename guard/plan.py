@@ -3,6 +3,9 @@ import math
 
 from .structure import pivots
 
+# Room past the invalidation point, in 4-hour ATRs (Varis: let the stop breathe).
+STOP_ROOM = 0.1
+
 
 def _targets(direction, h4, entry, t2):
     """T1 = internal range liquidity (nearest 4H swing between entry and the draw).
@@ -30,7 +33,7 @@ def planned_levels(direction, poi, h4, spread=0.0):
     top, bottom, draw = poi.get("top"), poi.get("bottom"), poi.get("draw")
     if None in (top, bottom):
         return None
-    buf = max((poi.get("atr_h4") or 0) * 0.05, spread)
+    buf = (poi.get("atr_h4") or 0) * STOP_ROOM + (spread or 0)
     entry = (top + bottom) / 2
     stop = top + buf if direction == "sell" else bottom - buf
     _, tp = _targets(direction, h4, entry, draw) if h4 is not None else (None, draw)
@@ -44,20 +47,30 @@ def planned_levels(direction, poi, h4, spread=0.0):
 def build_plan(direction, conf, poi, h4, spec, account, min_rr=3):
     sign = -1 if direction == "sell" else 1          # sells profit when price falls
     entry = conf["entry"]
-    buf = max(poi["atr_h4"] * 0.05, spec.get("spread", 0))
+    # Varis: "allow your stop loss to breathe, no more tight stops", and always
+    # account for spread. So the stop sits past the high (low) that took the
+    # liquidity, plus room, plus the spread.
+    buf = poi["atr_h4"] * STOP_ROOM + (spec.get("spread") or 0)
     sl = conf["protected"] - sign * buf              # beyond the sweep extreme
-    sl_tight = conf["failed_swing"] - sign * buf     # beyond the failure to swing
+    # the stop that covers the whole zone (the full invalidation point)
+    edge = poi["top"] if direction == "sell" else poi["bottom"]
+    sl_zone = edge - sign * buf
+    if (sl_zone - sl) * -sign <= 0:                  # not further out than sl
+        sl_zone = None
     t2 = poi.get("draw")                             # last BOS low/high = draw on liquidity
     t1, tp = _targets(direction, h4, entry, t2)
 
     risk = abs(entry - sl)
     rr = lambda t: round(abs(t - entry) / risk, 2) if t is not None and risk > 0 else None
-    plan = {"entry": entry, "stop": sl, "stop_tight": sl_tight, "t1": t1, "t2": t2,
+    plan = {"entry": entry, "stop": sl, "stop_zone": sl_zone, "t1": t1, "t2": t2,
             "tp": tp, "rr_tp": rr(tp), "rr1": rr(t1), "rr2": rr(t2),
             "invalidation": conf["failed_swing"]}
     # Varis's target is the draw on liquidity (T2), so the reward isn't fixed:
     # 1:6, 1:7, sometimes 1:15. The only fixed number is your floor: under 1:3, skip.
     plan["min_rr"] = min_rr
+    if sl_zone is not None and tp is not None:
+        zr = abs(entry - sl_zone)
+        plan["rr_zone"] = round(abs(tp - entry) / zr, 2) if zr > 0 else None
     plan["weak"] = (plan["rr_tp"] or 0) < min_rr     # measured to his take profit
 
     # lot size for the account
