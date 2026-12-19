@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { findMarkets, derivSymbol, journalStats, parseJournal, answer, checkScreenshot, chartUrl } from "../src/index.js";
+import worker, { findMarkets, derivSymbol, journalStats, parseJournal, answer, checkScreenshot, chartUrl, openVault } from "../src/index.js";
 
 const env = { REPO: "x/y", TELEGRAM_CHAT_ID: "42", TELEGRAM_BOT_TOKEN: "t", GEMINI_API_KEY: "k\n",
   WEBHOOK_SECRET: "s", GEMINI_MODELS: "m1,m2" };
@@ -114,4 +114,12 @@ test("a screenshot gets Gemini's read and the bot's own chart", async () => {
   const photo = sent.find((c) => c.url.includes("sendPhoto"));
   assert.ok(photo && JSON.parse(photo.opts.body).photo.includes("/charts/XAUUSD.png"));
   assert.ok(sent.some((c) => c.url.includes("sendMessage") && JSON.parse(c.opts.body).text === "Looks good."));
+});
+
+test("opens the scan files the scan saved locked", async () => {
+  // made by guard/vault.py with the token "123:abc"
+  const blob = "SGV1:9aywenW1EJAfJe8G287nDWv2mOLsORZpIPPAop00t/nKnE5n0iQ3mam4F7PAeoE=";
+  assert.equal(await openVault(blob, "123:abc"), '{"hello": "bestie"}');
+  assert.equal(await openVault('{"plain": true}', "123:abc"), '{"plain": true}');
+  await assert.rejects(openVault(blob, "wrong"));
 });

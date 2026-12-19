@@ -858,3 +858,18 @@ def test_wick_under_the_low_is_not_a_break():
     closes = [99, 98, 97, 96, 95, 94, 93, 92, 93, 94, 95, 96]
     rows = _walk(closes) + [(96, 96.2, 91.0, 95.5)]   # wick only below 91.8
     assert [e for e in structural_bos_events(bars(rows), 1.0) if e.dir == "down"] == []
+
+
+def test_vault_round_trip(tmp_path, monkeypatch):
+    from guard import vault
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:abc")
+    (tmp_path / "state.json").write_text('{"sent": []}')
+    assert vault.main("seal") == 0
+    blob = (tmp_path / "state.json.enc").read_bytes()
+    assert blob.startswith(b"SGV1:") and b"sent" not in blob
+    (tmp_path / "state.json").write_text("changed")
+    assert vault.main("open") == 0
+    assert (tmp_path / "state.json").read_text() == '{"sent": []}'
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN")
+    assert vault.main("seal") == 1          # no key: never saves plain data
