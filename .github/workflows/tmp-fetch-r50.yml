@@ -20,9 +20,8 @@ jobs:
               async with Feed() as f:
                   for tf, n in {"D1": 150, "H4": 300, "H1": 1500, "M15": 400}.items():
                       df = await f.candles("R_50", tf, n)
-                      df.to_csv(f"r50_{tf}.csv", index=False)
-                      print(tf, len(df), df["time"].iloc[-1])
+                      print(f"=====BEGIN {tf}=====")
+                      print(df.to_csv(index=False))
+                      print(f"=====END {tf}=====")
           asyncio.run(go())
           PY
-      - uses: actions/upload-artifact@v4
-        with: { name: r50, path: "r50_*.csv" }
