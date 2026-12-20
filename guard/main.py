@@ -413,7 +413,7 @@ def message(r, kind, tz="Africa/Lagos"):
                      ("; a nearer internal pool comes first" if ev["internal_pool_before_this_target"] else ""))
         if target.get("invalidation_level") is not None:
             notes.append(f"Target invalidation: structure fails beyond {fmt(target['invalidation_level'], ref)}")
-        notes.append("Confirmation: sweep, rejection, opposing displacement, 15M MSS, then retracement; a sweep alone is not an entry")
+        notes.append("Confirmation: first mitigation, its sweep, 15M failure to swing, 15M CISD, then price back in the new 15M POI; a sweep alone is not an entry")
     elif liq:
         notes.append("💧 No clear high/moderate next liquidity target; the directional read is mixed or weak")
     ps = liq.get("poi_sweep")

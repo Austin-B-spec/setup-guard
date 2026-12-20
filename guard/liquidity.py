@@ -223,13 +223,11 @@ def _poi_sweep(m15, poi, direction, price, h1, trend):
         likelihood = "Moderate"
     else:
         likelihood = "Low"
-    if state == "swept_origin_and_closed_back_inside_ob":
-        required = ("BOS-origin sweep observed after POI mitigation. Next wait for failure-to-swing, "
-                    "then CISD and a valid entry block; the sweep alone is not a reversal or entry.")
-    else:
-        required = ("After POI mitigation, use first-mitigation liquidity by default. If price takes "
-                    "the BOS-origin swing and closes back inside the OB, skip sweep validation and "
-                    "wait for failure-to-swing, then CISD and a valid entry block.")
+    # Bestie's entry sequence (Dec 20): the BOS-origin sweep is only an observation,
+    # never a shortcut. Wording only; the levels come from guard/plan.py.
+    required = ("First mitigation in the zone, then a sweep of that first mitigation, then a 15M "
+                "failure to swing and a 15M CISD, then price back in the new 15M POI. Only then "
+                "entry, stop loss and take profit; a sweep alone is not a reversal or entry.")
     return {"state": state, "likelihood": likelihood, "origin_level": origin,
             "pool_side": origin_side, "evidence": reasons,
             "required_confirmation": required,
