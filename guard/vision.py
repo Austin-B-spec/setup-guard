@@ -123,7 +123,7 @@ def draw_frames(name, direction, frames, poi, plan, folder, structure_tf="H4"):
     return paths
 
 
-def _content(name, direction, frames, poi, plan, trend, folder):
+def _content(name, direction, frames, poi, plan, trend, folder, taught=""):
     """The 4 chart pictures plus what the bot computed, as (label, png_bytes) and text."""
     paths = draw_frames(name, direction, frames, poi, plan, folder, trend.get("structure_tf") or "H4")
     images = []
@@ -148,6 +148,7 @@ def _content(name, direction, frames, poi, plan, trend, folder):
            "trading range high/low, "
            "purple = its 50% line. On the 15-minute chart: blue = entry, red = stop, green = targets.\n"
            f"What the bot computed: {json.dumps(facts)}\n"
+           + taught +
            "Look at the charts yourself. Does this idea really follow Varis's rules, and do the "
            "drawn levels sit where a trader would put them? Check that the swing is external, "
            "that small internal pullbacks have not moved the BOS/range origin, and that the POI "
@@ -248,7 +249,8 @@ def pick_provider(preferred=None):
     return next((p for p in ("gemini", "claude") if have[p]), None)
 
 
-def review(name, direction, frames, poi, plan, trend, folder, provider=None, gemini_model=None):
+def review(name, direction, frames, poi, plan, trend, folder, provider=None, gemini_model=None,
+           lessons=None):
     """Ask an AI to look at the charts. Returns a dict (see SCHEMA) with
     'by' = who looked, or None when no key is set or anything fails."""
     global LAST_ERROR
@@ -258,7 +260,8 @@ def review(name, direction, frames, poi, plan, trend, folder, provider=None, gem
         LAST_ERROR = "no GEMINI_API_KEY (or ANTHROPIC_API_KEY) secret found"
         return None
     try:
-        images, ask = _content(name, direction, frames, poi, plan, trend, folder)
+        from .lessons import as_prompt
+        images, ask = _content(name, direction, frames, poi, plan, trend, folder, as_prompt(lessons or []))
         if who == "gemini":
             models = [gemini_model] + [m for m in GEMINI_MODELS if m != gemini_model] if gemini_model else None
             v = _ask_gemini(images, ask, models)

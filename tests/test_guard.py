@@ -873,3 +873,28 @@ def test_vault_round_trip(tmp_path, monkeypatch):
     assert (tmp_path / "state.json").read_text() == '{"sent": []}'
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN")
     assert vault.main("seal") == 1          # no key: never saves plain data
+
+
+def test_lessons_for_market_and_prompt(monkeypatch):
+    from guard import lessons
+    taught = [{"market": "AUDUSD", "tf": "4H", "rule": "Use the swing-high order block", "wrong": "zone in the impulse"},
+              {"market": None, "rule": "Never trade into news"},
+              {"market": "XAUUSD", "rule": "gold only"}]
+    mine = lessons.for_market(taught, "AUDUSD")
+    assert [l["rule"] for l in mine] == ["Use the swing-high order block", "Never trade into news"]
+    text = lessons.as_prompt(mine)
+    assert "AUDUSD 4H: Use the swing-high order block (it got wrong: zone in the impulse)" in text
+    assert "any pair: Never trade into news" in text
+    assert lessons.as_prompt([]) == ""
+    # no token: never calls out, never fails
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    lessons._CACHE = None
+    assert lessons.load({"chat_bot_url": "https://example.invalid"}) == []
+    lessons._CACHE = None
+
+
+def test_lessons_key_matches_the_chat_bot():
+    import hashlib
+    # same recipe as worker/src/index.js lessonsKey("t")
+    assert hashlib.sha256(b"setup-guard-lessons:t").hexdigest() == \
+        "f0b4437157bc270bdf8d031b2cb4248b95cf9a3e6afc339c86b17bc95acb5592"
