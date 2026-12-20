@@ -18,6 +18,13 @@ min_reward_risk: 3
 # accumulation entry and the BOS-origin shortcut show as notes only).
 strict_entry_sequence: true
 
+# Lessons you gave in chat (the chart check follows them; Telegram lessons add to these).
+lessons:
+  - market: null
+    tf: 4H
+    wrong: "Marked the POI from the last BOS line down to the 50% level, inside the fair value gap (Volatility 50, Dec 20)"
+    rule: "The POI is the order block: the last up candles / small pullback before the drop that broke the latest BOS, from its highest wick down to where that drop started. A fair value gap under it is only a note to watch, never the POI (sells; mirror for buys)."
+
 # Stop for the day after this many losing trades (from the journal).
 # READY alerts pause until tomorrow; 0 = off.
 daily_loss_limit: 2
