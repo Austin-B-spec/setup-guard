@@ -104,3 +104,21 @@ def estimate_rr(direction, poi):
     risk = (top - mid) if direction == "sell" else (mid - bottom)
     reward = (mid - draw) if direction == "sell" else (draw - mid)
     return round(reward / risk, 1) if risk > 0 and reward > 0 else None
+
+
+def strict_path(conf):
+    """Your own sequence, nothing skipped: price in the zone, first mitigation,
+    a sweep of that first mitigation, failure to swing on the 15m, CISD on the
+    15m, then a new 15m POI. (The 1-hour accumulation entry, the 30-minute
+    sweep and the BOS-origin shortcut can still show as notes, never levels.)"""
+    return (conf.get("tf", "M15") == "M15" and conf.get("type") != "accumulation"
+            and conf.get("sweep_path", "first_mitigation") == "first_mitigation")
+
+
+def levels_ready(r):
+    """Entry, stop loss and take profit only once price is BACK in the new 15m
+    POI that formed after the CISD (rule 10). Never before."""
+    c = r.get("conf") or {}
+    return bool(r.get("plan")) and c.get("step", 0) >= 10 and (
+        not r.get("strict", True) or strict_path(c))
+

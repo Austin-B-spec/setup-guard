@@ -18,7 +18,7 @@ from . import notify
 from .confirm import accumulation, confirm
 from .wording import TOTAL, next_rule, now_local, rules_passed, zone_problems
 from .data import Feed, resolve
-from .plan import build_plan, estimate_rr, planned_levels  # noqa: F401
+from .plan import build_plan, estimate_rr, levels_ready, planned_levels, strict_path  # noqa: F401
 from .risk import lot_size, spec_for, usd_rates
 from .liquidity import analyze as analyze_liquidity
 from . import journal
@@ -62,7 +62,7 @@ def closed(df):
 def verdict(step, valid=True):
     if not valid:
         return "SKIP"
-    return {9: "READY", 10: "READY - IN ENTRY"}.get(step, "NEARLY READY" if step in (7, 8) else "WAIT")
+    return {10: "READY"}.get(step, "NEARLY READY" if step in (7, 8, 9) else "WAIT")
 
 
 async def fetch(feed, code, name, cfg, oanda=None, mt5=None):
@@ -166,21 +166,33 @@ async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
         poi["bos_tf"] = poi["structure_tf"]
         poi["direction"] = direction
         conf = {"step": 0, "notes": []}
+        strict = cfg.get("strict_entry_sequence", True)
+        side_notes = []
         if not poi["dead"]:
-            # the sweep can show on the 15-minute or the 30-minute: use whichever is further along
-            conf = confirm(direction, m15, poi)
+            conf = confirm(direction, m15, poi, allow_bos_origin=not strict)
             conf["tf"] = "M15"
-            c30 = confirm(direction, closed(resample(data["M15"], "M30")), poi)
+            # the sweep can also show on the 30-minute, and Varis's second entry
+            # type is accumulation on the 1-hour. With your strict sequence on,
+            # these are only notes: levels come from the 15-minute sequence alone.
+            c30 = confirm(direction, closed(resample(data["M15"], "M30")), poi,
+                          allow_bos_origin=not strict)
             if c30["step"] > conf["step"] and c30["step"] >= 5:
-                conf, conf["tf"] = c30, "M30"
-            # Varis's second entry type: accumulation in the zone on the 1-hour,
-            # then a break out of it in your direction
+                if strict:
+                    side_notes.append("The 30-minute chart is further along; still waiting "
+                                      "for the same steps on the 15-minute")
+                else:
+                    conf, conf["tf"] = c30, "M30"
             if conf["step"] < 8:
                 acc = accumulation(direction, h1, poi)
                 if acc["step"] >= 9:
-                    conf, conf["tf"] = acc, "H1"
+                    if strict:
+                        side_notes.append("Accumulation broke out on the 1-hour; still waiting "
+                                          "for your 15-minute sequence before any levels")
+                    else:
+                        conf, conf["tf"] = acc, "H1"
         r = {"name": name, "code": code or name, "direction": direction, "trend": trend, "poi": poi,
-             "conf": conf, "price": price, "m15": m15_all,
+             "conf": conf, "price": price, "m15": m15_all, "strict": strict,
+             "side_notes": side_notes,
              "frames": {"D1": d1, "H4": h4, "H1": h1, "M15": m15_all,
                         structure_tf: structure_frame}}
         r["liquidity"] = analyze_liquidity(d1, structure_frame, h1, m15, trend, poi, current_price=price)
@@ -313,10 +325,12 @@ def message(r, kind, tz="Africa/Lagos"):
         full = "\n".join(lines + [DISCLAIMER])
         return full, "\n".join(lines[:2])
 
-    if kind in ("ready", "entry_hit"):
-        title = (f"{head} {r['name']} {side.upper()} · READY, all 9 rules passed"
-                 if kind == "ready" else
-                 f"{head} {r['name']} {side.upper()} · price is at your entry now")
+    if kind == "entry_hit":
+        title = (f"{head} {r['name']} {side.upper()} · READY, all {TOTAL} rules passed: "
+                 f"price is back in your 15m POI")
+    elif kind == "ready":
+        title = (f"{head} {r['name']} {side.upper()} · {passed} of {TOTAL} rules: new 15m POI "
+                 f"formed, waiting for price to come back")
     elif kind == "new_zone":
         title = f"{head} {r['name']} {side.upper()} · new zone, waiting for price"
     else:
@@ -339,14 +353,18 @@ def message(r, kind, tz="Africa/Lagos"):
     if p.get("of"):
         nz = p.get("next_zone")
         extra = (f" · next zone: {fmt(nz['bottom'], ref)} - {fmt(nz['top'], ref)}"
-                 if nz and step < 9 else "")
+                 if nz and step < 10 else "")
         where.append(f"Zone {p['rank']} of {p['of']}{extra}")
-    if step < 9:
+    b15 = c.get("entry_block")
+    if b15 and step >= 9:
+        where.append(f"🎯 New 15m POI ({b15['type']}): {fmt(b15['bottom'], ref)} - {fmt(b15['top'], ref)}")
+    if step < 10:
         where.append(f"Next: {next_rule(step, side)}")
-    # block 3: the trade - only after sweep, failure to swing and CISD
+        where.append("No entry, stop or take profit yet: they come once price is back in the new 15m POI.")
+    # block 3: the trade - only when price is back in the new 15m POI (rule 10)
     trade = []
     pl = r.get("plan")
-    if pl and kind in ("ready", "entry_hit"):
+    if levels_ready(r) and kind == "entry_hit":
         b = c["entry_block"]
         trade = [f"Entry: {fmt(pl['entry'], ref)} (block {fmt(b['bottom'], ref)} - {fmt(b['top'], ref)})",
                  f"Stop loss: {fmt(pl['stop'], ref)} (with room past the sweep and the spread)",
@@ -362,24 +380,6 @@ def message(r, kind, tz="Africa/Lagos"):
         ll = lot_line(r, pl["entry"], pl["stop"])
         if ll:
             trade.append(ll)
-    elif step >= 8:
-        frames = r.get("frames") or {}
-        structure_tf = (r.get("trend") or {}).get("structure_tf") or "H4"
-        h4 = frames.get(structure_tf, frames.get("H4"))
-        spread = ((r.get("spec") or {}).get("spread")) or 0
-        pv = planned_levels(r["direction"], p, h4, spread)
-        if pv:
-            trade = [f"Entry zone: {zone} (exact entry once the entry block forms)",
-                     f"Stop loss: {fmt(pv['stop'], ref)} (planned)"]
-            if pv["tp"] is not None:
-                trade.append(f"Take profit (exit): {fmt(pv['tp'], ref)} (planned)")
-            if pv["draw"] is not None:
-                trade.append(f"Draw on liquidity: {fmt(pv['draw'], ref)}")
-            if pv["rr_tp"]:
-                trade.append(f"Reward: about 1:{pv['rr_tp']} (planned)")
-            ll = lot_line(r, pv["entry_low"] / 2 + pv["entry_high"] / 2, pv["stop"], planned=True)
-            if ll:
-                trade.append(ll)
     # block 4: chart check
     check = []
     v = r.get("vision")
@@ -390,6 +390,10 @@ def message(r, kind, tz="Africa/Lagos"):
             n = r["lessons_used"]
             check.append(f"📚 Checked against {n} lesson{'s' if n > 1 else ''} you taught me")
         check += [f"   • {prob}" for prob in v.get("problems", [])[:2]]
+        if v["verdict"] != "take" and step >= 4:
+            # the bot isn't sure: it asks you, and your answer becomes a lesson
+            check.append("🤔 My rules and my chart check don't agree here. Is this the order block "
+                         "you'd pick? Swipe-reply with your chart and tell me, and I'll learn it.")
     # block 5: warnings, short
     notes = []
     if step == 6 and (r.get("conf") or {}).get("sweep_path") == "bos_origin":
@@ -447,6 +451,8 @@ def message(r, kind, tz="Africa/Lagos"):
         notes.append(f"ℹ️ 4H structure was unclear; using {tfname[structure_tf]} for structure. POI remains {poi_tf}.")
     if (r.get("conf") or {}).get("tf") == "M30":
         notes.append("ℹ️ The sweep showed on the 30-minute chart")
+    for sn in r.get("side_notes") or []:
+        notes.append("ℹ️ " + sn)
     if c.get("type") == "accumulation":
         notes.append("📦 Accumulation entry: price went sideways in the zone on the 1-hour, "
                      "then broke out your way. Stop sits past the whole sideways range")
@@ -481,10 +487,13 @@ def _status_line(r):
     ref = r["price"]
     p, step = r["poi"], r["conf"]["step"]
     zone = f"{fmt(p['bottom'], ref)} - {fmt(p['top'], ref)}"
-    if step >= 10:
-        return f"🔵 {r['name']} {side.upper()} · at the entry now\nZone {zone}"
+    if step >= 10 and levels_ready(r):
+        return f"🟢 {r['name']} {side.upper()} · READY, price is back in the 15m POI\nZone {zone}"
     if step >= 9:
-        return f"🟢 {r['name']} {side.upper()} · READY\nZone {zone}"
+        b = r["conf"].get("entry_block") or {}
+        poi15 = f" · 15m POI {fmt(b['bottom'], ref)} - {fmt(b['top'], ref)}" if b else ""
+        return (f"🟠 {r['name']} {side.upper()} · waiting for price to come back to the new 15m POI\n"
+                f"Zone {zone}{poi15}")
     icon = "🟠" if step >= 7 else "🟡" if step >= 4 else "⏳"
     strong = " · 💪 swept liquidity" if p.get("swept_liquidity") else ""
     line = (f"{icon} {r['name']} {side.upper()} · {rules_passed(step)} of {TOTAL} rules{strong}\n"
@@ -661,7 +670,7 @@ async def run(test=False):
         if out.send(full, short, photo):  # only remember alerts that really reached you
             sent.add(tag); sent_list.append(tag)
             journal.log_alert(state, r["name"], r["direction"], kind)
-            if kind in ("ready", "entry_hit"):
+            if kind == "entry_hit" and levels_ready(r):
                 journal.add_trade(state, r)
 
     # one short 'worth watching' list, when it changes (at most every 2 hours)

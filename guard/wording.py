@@ -17,7 +17,7 @@ The 9 rules, in order (same as the Varis rulebook):
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-TOTAL = 9
+TOTAL = 10
 
 ZONE_CHECKS = {
     "broke_structure": "it didn't break structure",
@@ -30,10 +30,11 @@ ZONE_CHECKS = {
 
 
 def rules_passed(step: int) -> int:
-    """Confirm-step number -> how many of the 9 rules are passed.
-    Steps 2/3 mean rules 1-3 passed (trend, last break, valid zone) and price is not back yet."""
-    if step >= 9:
-        return 9
+    """Confirm-step number -> how many of the 10 rules are passed.
+    Steps 2/3 mean rules 1-3 passed (trend, last break, valid zone) and price is not back yet.
+    Rule 10 is price coming back into the 15-min POI left by the CISD."""
+    if step >= 10:
+        return 10
     return max(3, step)
 
 
@@ -50,7 +51,8 @@ def next_rule(step: int, side: str) -> str:
         6: f"price to push {push} again and fail to make a new {hi} (failure to swing)",
         7: f"a candle body to close {close} the {lo} that failure to swing started from "
            f"(change in state of delivery, CISD)",
-        8: "a clean entry block (gap or order block) to form",
+        8: "a new 15-min POI (gap or order block) to form from the CISD move",
+        9: "price to come back into the new 15-min POI (entry, stop and take profit come then)",
     }.get(step, "")
 
 

@@ -23,6 +23,23 @@ It never places trades. It only watches and tells you.
 | 7 | Failure to swing, then change in state of delivery (body close beyond the failed swing's origin). | 15m |
 | 8 | Entry block (FVG or order block from the CISD leg), stop, targets and risk plan. A sweep alone is not a reversal. | 15m |
 
+## Your entry sequence: no levels until price is back in the 15m POI
+
+Entry, stop loss and take profit come only after all of this, in order:
+
+1. Price enters your higher-timeframe zone (POI).
+2. First mitigation.
+3. Price comes back and sweeps that first mitigation.
+4. Failure to swing on the 15-minute.
+5. Change in state of delivery (CISD) on the 15-minute.
+6. A new 15-minute POI forms from the CISD move.
+7. Price comes back into that new 15-minute POI. Only now: entry, stop loss, take profit.
+
+Before step 7 the alerts, the chart and the chat bot only say which step it's on and
+what to wait for. `strict_entry_sequence: true` in config.yml keeps it this way; the
+30-minute sweep, the 1-hour accumulation entry and the BOS-origin shortcut then show as
+notes only.
+
 ## Second entry type: accumulation and distribution (Varis)
 
 Steps 5-9 are one way in. Varis teaches a second one: inside the zone, price goes
@@ -225,6 +242,15 @@ question first. Every chart check after that reads your lessons for that pair, s
 a setup that repeats an old mistake is flagged. Send `lessons` to see them all and
 `forget 3` to delete one. It learns from examples: the zone rules themselves
 change only when a repeated lesson is turned into a code fix.
+
+## Fast, chatty and always learning (chat bot)
+
+- Telegram shows "typing..." the moment you send a message, and the answer uses
+  Gemini's fastest free model with light thinking, so most replies land in a few seconds.
+- Tell it "you got this wrong" in plain chat. It asks what it missed, one question at a
+  time, until it understands, then saves the lesson. Later alerts are checked against it.
+- When its rules and its chart check disagree, the alert asks you whether the zone is
+  right; swipe-reply to answer and it learns from that too.
 
 ## Your scan data stays private
 

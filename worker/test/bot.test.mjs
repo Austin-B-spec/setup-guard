@@ -6,7 +6,7 @@ const env = { REPO: "x/y", TELEGRAM_CHAT_ID: "42", TELEGRAM_BOT_TOKEN: "t", GEMI
   WEBHOOK_SECRET: "s", GEMINI_MODELS: "m1,m2" };
 
 const SNAP = { time: "2026-12-13T21:00", summary: "📊 Setup Guard\nWATCHING: XAUUSD SELL",
-  markets: { XAUUSD: [{ side: "sell", poi_zone: [3611, 3689], planned: { stop: 3692, tp: 3502, rr_tp: 3.6 } }] } };
+  markets: { XAUUSD: [{ side: "sell", poi_zone: [3611, 3689], trade: { entry: 3650, stop: 3692, tp: 3502, rr_tp: 3.6 }, levels_given: true }] } };
 const CSV = "opened,market,side,entry,stop,tp,reward,status,filled,closed,result_r\n" +
   "2026-12-14,XAUUSD,sell,100,105,85,3,win,x,y,3\n2026-12-14,EURUSD,buy,1.1,1.09,1.14,4,loss,x,y,-1\n" +
   "2026-12-15,GBPUSD,sell,1.3,1.31,1.25,5,open,x,,\n";
@@ -186,4 +186,58 @@ test("the scan reads lessons only with the right key", async () => {
   const ok = await worker.fetch(new Request("https://x.dev/lessons",
     { headers: { "X-Setup-Guard-Key": await lessonsKey("t") } }), e);
   assert.deepEqual(await ok.json(), [{ market: "XAUUSD", rule: "r" }]);
+});
+
+// ---- faster, chattier, always learning ----
+import { thinkingFor, loadHistory } from "../src/index.js";
+
+test("chat uses the fast model first with light thinking and a time limit", async () => {
+  const calls = [];
+  const e = { ...env, CHAT_MODELS: "lite-model,m2" };
+  await answer(e, "how's gold looking?", fakeFetch(calls));
+  const g = calls.filter((c) => c.url.includes(":generateContent"));
+  assert.ok(g[0].url.includes("/lite-model:"));
+  const body = JSON.parse(g[0].opts.body);
+  assert.equal(body.generationConfig.thinkingConfig.thinkingLevel, "minimal");
+  assert.ok(g[0].opts.signal);                                   // gives up on a slow model
+  assert.equal(thinkingFor("gemini-3.8-flash"), "low");
+});
+
+test("when told it got something wrong, it asks, then saves the lesson", async () => {
+  const kv = fakeKV(); const e = { ...env, LESSONS: kv };
+  const ask = { reply: "Got it Bestie, what did I get wrong: the zone or the entry?", lesson: null };
+  const after = [];
+  const r1 = await answer(e, "you got gold wrong", fakeFetch([], JSON.stringify(ask)), after);
+  await Promise.all(after);
+  assert.match(r1, /what did I get wrong/);
+  assert.equal((await loadLessons(e)).length, 0);                // no guessing: nothing saved yet
+  assert.equal((await loadHistory(e)).length, 2);                // it remembers it asked
+  const calls = [];
+  const learned = { reply: "Thanks, I'll use the 1H order block at the swing high.",
+    lesson: { market: "XAUUSD", timeframe: "1H", wrong: "picked a mid-leg candle", rule: "Use the last up candle at the swing high" } };
+  const r2 = await answer(e, "the zone, use the last up candle at the high", fakeFetch(calls, JSON.stringify(learned)), []);
+  assert.match(r2, /Saved as lesson 1/);
+  assert.equal((await loadLessons(e))[0].rule, "Use the last up candle at the swing high");
+  const prompt = JSON.parse(calls.find((c) => c.url.includes("/m2:")).opts.body).contents[0].parts[0].text;
+  assert.ok(prompt.includes("you got gold wrong"));             // the follow-up sees the chat so far
+});
+
+test("shows typing straight away, before the answer", async () => {
+  const order = [];
+  globalThis.fetch = async (url, opts) => { order.push(url); return fakeFetch([])(url, opts); };
+  await worker.fetch(new Request("https://bot", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": "s" },
+    body: JSON.stringify({ message: { chat: { id: 42 }, text: "how's gold?" } }) }), env);
+  const t = order.findIndex((u) => u.includes("sendChatAction"));
+  const m = order.findIndex((u) => u.includes("sendMessage"));
+  assert.ok(t >= 0 && t < m);
+});
+
+test("keeps asking (up to 3 times) until a correction is clear", async () => {
+  const kv = fakeKV(); const e = { ...env, LESSONS: kv };
+  const unclear = lessonFetch([], { clear: false, question: "Which zone?" });
+  let out = await learn(e, { reply_to_message: ALERT, text: "no" }, unclear);
+  await kv.put("pending:77", JSON.stringify({ ...out.save, question: out.ask }));
+  out = await learn(e, { reply_to_message: { message_id: 77, from: { is_bot: true }, text: out.ask }, text: "the other one" }, unclear);
+  assert.equal(typeof out, "object");                            // still unclear: asks again
+  assert.equal(out.save.rounds, 2);
 });
