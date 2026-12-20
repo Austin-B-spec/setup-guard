@@ -1,0 +1,28 @@
+# TEMPORARY (removed before merge): fetch Volatility 50 candles so the POI fix
+# can be checked against Bestie's own chart.
+name: tmp-fetch-r50
+on:
+  push:
+    branches: [ob-main-poi]
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q -r requirements.txt
+      - run: |
+          python - <<'PY'
+          import asyncio
+          from guard.data import Feed
+          async def go():
+              async with Feed() as f:
+                  for tf, n in {"D1": 150, "H4": 300, "H1": 1500, "M15": 400}.items():
+                      df = await f.candles("R_50", tf, n)
+                      df.to_csv(f"r50_{tf}.csv", index=False)
+                      print(tf, len(df), df["time"].iloc[-1])
+          asyncio.run(go())
+          PY
+      - uses: actions/upload-artifact@v4
+        with: { name: r50, path: "r50_*.csv" }
