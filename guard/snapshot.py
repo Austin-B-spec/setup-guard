@@ -6,7 +6,8 @@ repo, so it always knows the latest zone, levels and verdict for each market.
 import json
 from datetime import datetime, timezone
 
-from .plan import planned_levels
+from .plan import levels_ready
+from .wording import next_rule
 
 
 def _r(x):
@@ -47,15 +48,16 @@ def build(results, summary_text=""):
                 "high_probability": bool(t.get("aligned")),
                 "zone_broke": bool(p.get("dead")), "valid": bool(r.get("valid")),
             })
+            # Levels only once price is back in the new 15m POI (rule 10), so the
+            # chat bot can never hand you an entry, stop or target early.
             pl = r.get("plan")
-            if pl:
+            if pl and levels_ready(r):
                 item["trade"] = {k: _r(pl.get(k)) for k in ("entry", "stop", "tp", "rr_tp")}
-            else:
-                frames = r.get("frames") or {}
-                structure = (r.get("trend") or {}).get("structure_tf") or "H4"
-                pv = planned_levels(r["direction"], p, frames.get(structure, frames.get("H4")))
-                if pv:
-                    item["planned"] = {k: _r(pv.get(k)) for k in ("stop", "tp", "rr_tp")}
+            b15 = r["conf"].get("entry_block")
+            if b15 and r["conf"].get("step", 0) >= 9:
+                item["new_15m_poi"] = [_r(b15.get("bottom")), _r(b15.get("top"))]
+            item["levels_given"] = bool(item.get("trade"))
+            item["next_step"] = next_rule(r["conf"].get("step") or 0, r["direction"]) or None
             v = r.get("vision")
             if v:
                 item["chart_check"] = f"{v.get('verdict', '').upper()}: {v.get('summary', '')}"

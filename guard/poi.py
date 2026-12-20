@@ -46,28 +46,41 @@ def read_trend(d1: pd.DataFrame, h4: pd.DataFrame, n: int = 2, min_streak: int =
 
 
 def _refine_with_h1(h1: pd.DataFrame, ob_time, top: float, bottom: float):
-    """Refine a higher-timeframe order block using its constituent 1H candles."""
+    """Refine a 4H sell order block to the 1-hour (Varis: 4H zone, 1H refinement).
+
+    On the 1-hour, the order block is the LAST up candle before the drop that
+    starts at the high. So look at the 4H order-block candle plus the candle
+    after it (8 one-hour candles), find the 1H candle that made the highest high
+    there, and take the last up candle at or just before it. The zone runs from
+    that candle's low to the highest high, so the wick that took liquidity stays
+    inside. It must be smaller than the 4H zone, or there's nothing to refine.
+    """
     if h1 is None or h1.empty:
         return None
     win = h1[(h1["time"] >= ob_time) &
-             (h1["time"] < ob_time + pd.Timedelta(hours=4))].reset_index(drop=True)
+             (h1["time"] < ob_time + pd.Timedelta(hours=8))].reset_index(drop=True)
     if win.empty:
         return None
-    # The parent OB candle is dissected on H1 only. Use the strongest opposing
-    # H1 body as the displacement candle and its last bullish candle as the OB.
-    bearish = [i for i, row in win.iterrows() if row["close"] < row["open"]]
-    if not bearish:
+    H, L = win["high"].to_numpy(), win["low"].to_numpy()
+    O, C = win["open"].to_numpy(), win["close"].to_numpy()
+    hh = int(H.argmax())
+    ups = [i for i in range(max(0, hh - 3), hh + 1) if C[i] > O[i]]
+    if not ups:
         return None
-    impulse = max(bearish, key=lambda i: float(win["open"].iloc[i] - win["close"].iloc[i]))
-    bullish = [i for i in range(impulse) if win["close"].iloc[i] > win["open"].iloc[i]]
-    if not bullish:
-        return None
-    j = bullish[-1]
-    r_bottom = float(win["low"].iloc[j])
-    r_top = float(win["high"].iloc[j])
-    if not (bottom <= r_bottom < r_top <= top):
+    j = ups[-1]
+    r_bottom, r_top = float(L[j]), float(H[j:hh + 1].max())
+    if not (r_top > r_bottom and r_top - r_bottom < top - bottom and r_bottom >= bottom - 1e-12):
         return None
     return r_bottom, r_top, win["time"].iloc[j]
+
+
+def _h1_gap_after(h1, ob_time, hours=12):
+    """Did the drop from a refined 1H order block leave a 1H fair value gap?"""
+    if h1 is None or h1.empty:
+        return False
+    win = h1[(h1["time"] >= ob_time) &
+             (h1["time"] < ob_time + pd.Timedelta(hours=hours))].reset_index(drop=True)
+    return len(win) >= 3 and bool(bearish_fvgs(win, 0, len(win)))
 
 
 # A small 1H fair value gap near a refined 1H order block can join the POI.
@@ -227,7 +240,9 @@ def _sell_poi(d1, h4, h1, n=2, structure_df=None, structure_tf="H4"):
     origin_time = structure_df["time"].iloc[leg_hi]
     origin_idx = (leg_hi if structure_tf == "H4" else
                   _frame_extreme_index(h4, origin_time, _frame_hours(structure_tf), "high", True))
-    ob = last_bullish_candle(h4, origin_idx)
+    # the last up candle before the drop; look a little further back than
+    # before (12 candles) so a slow top still gets its order block
+    ob = last_bullish_candle(h4, origin_idx, back=12)
     if float(h4["close"].iloc[ob]) <= float(h4["open"].iloc[ob]):
         return None
     # refine to the next candle if it swept the OB candle and left a gap
@@ -258,7 +273,9 @@ def _sell_poi(d1, h4, h1, n=2, structure_df=None, structure_tf="H4"):
     bos_source_idx = (e.i if structure_tf == "H4" else
                       _frame_last_index(h4, structure_df["time"].iloc[e.i],
                                         _frame_hours(structure_tf)))
-    checks["left_fvg"] = bool(bearish_fvgs(h4, ob, bos_source_idx + 1))
+    # the gap can be on the 4-hour, or on the 1-hour when the zone was refined there
+    checks["left_fvg"] = bool(bearish_fvgs(h4, ob, bos_source_idx + 1)) or (
+        poi_tf == "H1" and _h1_gap_after(h1, ob_time))
     # True trading range (Varis): from the high that caused the most recent
     # break of structure to the low made after that break, before the pullback.
     # Everything outside it is noise. Sells only come from its PREMIUM half
@@ -364,7 +381,7 @@ def _sell_zones(d1, h4, h1, n=2, structure_df=None, structure_tf="H4"):
     # other order blocks: the last up candle before each lower high inside the leg,
     # only if the drop from it broke structure (closed below the low before it)
     for k in [k for k in sh if source_start < k < source_end]:
-        ob = last_bullish_candle(h4, k)
+        ob = last_bullish_candle(h4, k, back=12)
         if ob <= source_start or float(h4["close"].iloc[ob]) <= float(h4["open"].iloc[ob]):
             continue
         prior_low = float(L[source_start + 1:k].min()) if k > source_start + 1 else float(L[source_start])
@@ -380,7 +397,8 @@ def _sell_zones(d1, h4, h1, n=2, structure_df=None, structure_tf="H4"):
             bottom, top, ob_time = refined
             bottom, merged, big_gap = _with_small_h1_fvg(h1, ob_time, top, bottom)
             poi_tf = "H1"
-        has_gap = bool(bearish_fvgs(h4, ob, min(ob + 4, len(h4) - 2)))
+        has_gap = bool(bearish_fvgs(h4, ob, min(ob + 4, len(h4) - 2))) or (
+            poi_tf == "H1" and _h1_gap_after(h1, ob_time))
         cands.append(dict(start=ob, top=top, bottom=bottom, kind="order block", gap=has_gap,
                           ob_time=ob_time, poi_tf=poi_tf, merged=merged, watch_fvg=big_gap,
                           swept=_swept_liquidity(h4, k, leg_hi)))

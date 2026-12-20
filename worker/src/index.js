@@ -12,7 +12,7 @@ export const RULES = `Varis The Trader's top-down analysis, in order:
 3. Mark the last BOS on the selected structure timeframe and define the current trading range from the high that led to the break through the low made after it (reverse for buys). Alignment with the Daily last leg is higher-confluence; disagreement is lower-confluence.
 4. POI is the 4H order block that led to the break, refined on 1H when a contained 1H order block exists. Never refine below 1H. A nearby small 1H FVG may join that refined OB; do not merge a 4H FVG into the OB.
 5. Sells are from premium; buys are from discount. Do not confuse a liquidity target with an entry signal.
-6. After POI mitigation, first-mitigation liquidity is the default: wait for a fresh 15M swing formed at or after the first touch to be swept, then wait for the break of the low/high that fed that sweep. Alternate route: if price sweeps the swing that caused the last BOS and the same candle closes back inside the OB, use that as the sweep event and skip the validation break; proceed directly to failure-to-swing, then CISD and entry block. A sweep alone is never a reversal or entry.
+6. Bestie's entry sequence, in order, nothing skipped: price enters the higher-timeframe POI -> first mitigation -> price comes back and sweeps that first mitigation -> failure to swing on the 15M -> change in state of delivery (CISD) on the 15M -> a NEW 15M POI forms from the CISD move -> price comes back into that new 15M POI. Only then are there an entry, stop loss and take profit. Before that last step there are NO levels: only "watch" and what to wait for next. A sweep alone is never a reversal or entry.
 7. Assess each liquidity target as High, Moderate, Low or Invalidated from observable Daily context, structure, internal liquidity, delivery and opposing displacement. Never invent numerical probabilities. Say whether liquidity is only being approached, has been swept, or has a confirmed reversal. State the invalidation and required confirmation. A liquidity target is a possible destination, not an entry signal.
 Stop beyond the sweep. Target = draw on liquidity (range low for sells, high for buys); take profit at the last level just before it. Equal highs/lows are liquidity, not support or resistance.`;
 
@@ -20,7 +20,9 @@ const PERSONA = `You are Setup Guard, Bestie's trading assistant on Telegram. Be
 - Talk like a friendly hype-bestie (a little "slay", "periodt" now and then, not every message), in simple words a beginner understands. Short: a few lines, Telegram style.
 - Use ONLY the scan data and live price given to you for numbers. If you don't have data for something, say so plainly. Never invent prices or levels.
 - You can't place, change or close trades and must never say you did. Analysis only, not financial advice.
-- Give zones, stop loss, take profit and reward exactly as the scan shows them when asked.
+- Entry, stop loss and take profit exist ONLY when the scan shows a "trade" for that market (price is back in the new 15M POI). If there's no "trade", say which step it's on and what to wait for, and never give or estimate an entry, stop or target.
+- You're always learning from Bestie. When he corrects you or teaches you ("you got this wrong", "that's not my order block", "always...", "never..."), don't argue and don't guess: ask ONE short question at a time (which pair, which zone or step, what the right read is) until you understand, then tell him in one line what you'll remember.
+- When you're not sure what he means, or the scan data doesn't answer it, ask one short question instead of guessing.
 - For liquidity questions, answer separately: next likely target, evidence strength and reasons, and the confirmation required. Keep predictions distinct from observed sweeps. Never present a sweep alone as a reversal.`;
 
 export const ALIASES = {
@@ -159,7 +161,7 @@ export async function livePrice(name, fetchImpl = fetch, env = {}) {
     if (!ws) return null;
     ws.accept();
     const price = await new Promise((resolve) => {
-      const done = setTimeout(() => resolve(null), 4000);
+      const done = setTimeout(() => resolve(null), 1500);  // never hold up a reply
       ws.addEventListener("message", (ev) => {
         try {
           const d = JSON.parse(ev.data);
@@ -177,25 +179,61 @@ export async function livePrice(name, fetchImpl = fetch, env = {}) {
   }
 }
 
-export async function askGemini(env, question, context, fetchImpl = fetch) {
-  const models = (env.GEMINI_MODELS || "gemini-3.8-flash").split(",");
-  const body = JSON.stringify({
-    systemInstruction: { parts: [{ text: PERSONA + "\n\n" + RULES }] },
-    contents: [{ role: "user", parts: [{ text: `What the bot knows right now:\n${context}\n\nBestie says: ${question}` }] }],
-  });
-  for (const model of models) {
+// Speed: Gemini "thinks" before it answers, and that thinking is most of the
+// wait. Chat answers use the lightest thinking each model allows, a short
+// answer, and give up on a slow model after a few seconds to try the next.
+export function thinkingFor(model) {
+  return /lite/i.test(model) ? "minimal" : "low";
+}
+
+export async function gemini(env, models, payload, fetchImpl = fetch, timeoutMs = 6000) {
+  for (const name of models) {
+    const model = name.trim();
+    if (!model) continue;
+    const body = JSON.stringify({ ...payload, generationConfig: {
+      ...(payload.generationConfig || {}), thinkingConfig: { thinkingLevel: thinkingFor(model) } } });
     try {
       const r = await fetchImpl(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model.trim()}:generateContent`,
-        { method: "POST", body,
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        { method: "POST", body, signal: AbortSignal.timeout(timeoutMs),
           headers: { "Content-Type": "application/json", "x-goog-api-key": (env.GEMINI_API_KEY || "").trim() } });
-      if (!r.ok) continue; // busy or free limit: try the next free model
+      if (!r.ok) continue; // busy, free limit or a setting it doesn't take: try the next free model
       const d = await r.json();
-      const text = (d.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").trim();
+      const text = (d.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought)
+        .map((p) => p.text || "").join("").trim();
       if (text) return text;
     } catch {}
   }
   return null;
+}
+
+const chatModels = (env) => (env.CHAT_MODELS || env.GEMINI_MODELS || "gemini-3.8-flash").split(",");
+const visionModels = (env) => (env.GEMINI_MODELS || "gemini-3.8-flash").split(",");
+
+// The chat: one fast call that answers AND, when Bestie is teaching, says what
+// to remember. history = the last few messages, so follow-up questions work.
+export async function askGemini(env, question, context, fetchImpl = fetch, history = []) {
+  const past = history.slice(-10).map((h) => `${h.role === "bot" ? "You" : "Bestie"}: ${h.text}`).join("\n");
+  const text = await gemini(env, chatModels(env), {
+    systemInstruction: { parts: [{ text: PERSONA + "\n\n" + RULES }] },
+    contents: [{ role: "user", parts: [{ text:
+`What the bot knows right now:\n${context}\n\n` +
+(past ? `The chat so far:\n${past}\n\n` : "") +
+`Bestie says: ${question}\n\n` +
+`Answer with JSON only: {"reply": "your Telegram reply, a few short lines",` +
+` "lesson": null, or when Bestie has taught or corrected you AND you now understand exactly what to do differently:` +
+` {"market": "pair or empty", "timeframe": "e.g. 4H or empty", "wrong": "what you got wrong", "rule": "the rule to follow from now on, one plain sentence"}}.` +
+` If he says you got something wrong but you don't know exactly what yet, lesson is null and your reply asks ONE short question.` }] }],
+    generationConfig: { responseMimeType: "application/json", maxOutputTokens: 600 },
+  }, fetchImpl, 5000);
+  if (!text) return null;
+  try {
+    const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+    const lesson = j.lesson && j.lesson.rule ? j.lesson : null;
+    return { reply: String(j.reply || "").trim() || "Got it, Bestie.", lesson };
+  } catch {
+    return { reply: text, lesson: null };  // plain words came back: still an answer
+  }
 }
 
 export function chartUrl(env, name) {
@@ -240,27 +278,16 @@ export async function checkScreenshot(env, photos, caption, fetchImpl = fetch) {
   const ask = `Bestie sent this chart screenshot${caption ? ` with the note: "${caption}"` : ""}.
 First line exactly: MARKET: <symbol you can read on the chart, like XAUUSD, GBPJPY, Volatility 75 Index, or unknown>
 Then, in a few short lines: which timeframe it is if you can tell, and whether it matches Varis's setup (trend vs structure, premium/discount, POI, sweep, failure to swing, CISD, entry). Say what's missing or what to wait for. Only describe what you can see.`;
-  const models = (env.GEMINI_MODELS || "gemini-3.8-flash").split(",");
-  const body = JSON.stringify({
+  const text = await gemini(env, visionModels(env), {
     systemInstruction: { parts: [{ text: PERSONA + "\n\n" + RULES }] },
     contents: [{ role: "user", parts: [{ text: ask }, { inlineData: { mimeType: "image/jpeg", data: image } }] }],
-  });
-  for (const model of models) {
-    try {
-      const r = await fetchImpl(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model.trim()}:generateContent`,
-        { method: "POST", body,
-          headers: { "Content-Type": "application/json", "x-goog-api-key": (env.GEMINI_API_KEY || "").trim() } });
-      if (!r.ok) continue;
-      const d = await r.json();
-      const text = (d.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").trim();
-      if (!text) continue;
-      const m = text.match(/^MARKET:\s*(.+)$/im);
-      let market = m ? m[1].trim() : null;
-      if (market && /unknown/i.test(market)) market = null;
-      if (market) market = findMarkets(market)[0] || market.toUpperCase();
-      return { text: text.replace(/^MARKET:.*\n?/im, "").trim(), market };
-    } catch {}
+  }, fetchImpl, 15000);
+  if (text) {
+    const m = text.match(/^MARKET:\s*(.+)$/im);
+    let market = m ? m[1].trim() : null;
+    if (market && /unknown/i.test(market)) market = null;
+    if (market) market = findMarkets(market)[0] || market.toUpperCase();
+    return { text: text.replace(/^MARKET:.*\n?/im, "").trim(), market };
   }
   return { text: "My AI brain is busy right now, Bestie, so I couldn't read the picture. Try again in a minute.", market: null };
 }
@@ -310,21 +337,13 @@ Answer with JSON only: {"clear": true or false, "question": "one short question 
 "wrong": "what the bot did wrong, one short sentence", "rule": "the rule to follow next time, one short sentence in plain words"}.
 Only use what you can see and what he said. If you can't tell what he means, set clear to false and ask.` }];
   for (const b64 of [botPhoto, hisPhoto]) if (b64) parts.push({ inlineData: { mimeType: "image/jpeg", data: b64 } });
-  const models = (env.GEMINI_MODELS || "gemini-3.8-flash").split(",");
-  const body = JSON.stringify({
+  const text = await gemini(env, visionModels(env), {
     systemInstruction: { parts: [{ text: RULES }] },
     contents: [{ role: "user", parts }],
     generationConfig: { responseMimeType: "application/json" },
-  });
-  for (const model of models) {
+  }, fetchImpl, 15000);
+  if (text) {
     try {
-      const r = await fetchImpl(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model.trim()}:generateContent`,
-        { method: "POST", body,
-          headers: { "Content-Type": "application/json", "x-goog-api-key": (env.GEMINI_API_KEY || "").trim() } });
-      if (!r.ok) continue;
-      const d = await r.json();
-      const text = (d.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").trim();
       const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
       let market = (j.market || "").trim();
       market = market ? (findMarkets(market)[0] || market.toUpperCase()) : (findMarkets(alertText || "")[0] || "");
@@ -355,10 +374,13 @@ export async function learn(env, msg, fetchImpl = fetch) {
   } catch {}
   const c = await readCorrection(env, alertText, fullNote, botPhoto, hisPhoto, fetchImpl);
   if (!c) return "My AI brain is busy right now, Bestie, so I couldn't read your correction. Reply to the alert again in a minute.";
-  if (!c.clear && !draft) {
+  const rounds = draft ? (draft.rounds || 1) : 0;
+  if (!c.clear && rounds < 3) {
+    if (draft) await env.LESSONS.delete(pendingKey);
     return { ask: `❓ ${c.question || "What should I have done differently here?"}`,
-      save: { alert: alertText, note, question: c.question,
-        botPhotos: replied.photo || null, hisPhotos: msg.photo || null } };
+      save: { alert: alertText, note: fullNote, question: c.question, rounds: rounds + 1,
+        botPhotos: draft ? draft.botPhotos : (replied.photo || null),
+        hisPhotos: msg.photo && msg.photo.length ? msg.photo : (draft ? draft.hisPhotos : null) } };
   }
   if (draft) await env.LESSONS.delete(pendingKey);
   const list = await loadLessons(env);
@@ -400,27 +422,55 @@ export async function sendTelegram(env, text, fetchImpl = fetch) {
   });
 }
 
-export async function answer(env, text, fetchImpl = fetch) {
+// ---- chat memory: the last few messages, so the bot can ask and follow up ----
+const HISTORY_KEY = "chat:history";
+
+export async function loadHistory(env) {
+  if (!env.LESSONS) return [];
+  try { return JSON.parse((await env.LESSONS.get(HISTORY_KEY)) || "[]"); } catch { return []; }
+}
+
+export async function saveHistory(env, history) {
+  if (!env.LESSONS) return;
+  await env.LESSONS.put(HISTORY_KEY, JSON.stringify(history.slice(-12)), { expirationTtl: 2 * 24 * 3600 });
+}
+
+async function addLesson(env, l, note) {
+  const list = await loadLessons(env);
+  list.push({ time: new Date().toISOString(), market: (l.market || "").trim() || null,
+    tf: (l.timeframe || "").trim() || null, wrong: (l.wrong || "").trim(), rule: l.rule.trim(),
+    note, alert: "", photo: null });
+  await saveLessons(env, list);
+  return list.length;
+}
+
+// returns the reply text; `after` collects work that can finish after the reply is sent
+export async function answer(env, text, fetchImpl = fetch, after = []) {
   const lower = text.trim().toLowerCase();
-  const snapText = await raw(env, "latest.json", fetchImpl);
+  // everything the answer needs, fetched at the same time, not one after another
+  const guess = findMarkets(text);
+  const [snapText, csv, lessons, history, ...prices] = await Promise.all([
+    raw(env, "latest.json", fetchImpl), raw(env, "journal.csv", fetchImpl),
+    loadLessons(env), loadHistory(env),
+    ...guess.map((m) => livePrice(m, fetchImpl, { ...env, priceSource: "Deriv" })),
+  ]);
   let snap = {};
   try { snap = JSON.parse(snapText || "{}"); } catch {}
-  const rows = parseJournal(await raw(env, "journal.csv", fetchImpl));
-  const stats = journalStats(rows);
+  const stats = journalStats(parseJournal(csv));
 
   if (["status", "/status", "scan", "/scan"].includes(lower)) {
     return snap.summary || "I don't have a scan yet. The next one comes on the hour.";
   }
   if (["journal", "/journal", "week", "/week"].includes(lower)) return journalText(stats);
-  if (["lessons", "/lessons"].includes(lower)) return lessonsText(await loadLessons(env));
+  if (["lessons", "/lessons"].includes(lower)) return lessonsText(lessons);
   const fm = lower.match(/^\/?forget\s+(\d+)$/);
   if (fm) return env.LESSONS ? forget(env, Number(fm[1])) : "My lesson storage isn't set up yet.";
   if (lower === "/start" || lower === "help" || lower === "/help") {
     return "Hey Bestie! Ask me anything, like \"how's gold looking?\", \"where's my stop on V75?\", " +
-      "\"what's a CISD?\" or \"how's my win rate?\". Reply to one of my alerts with your chart and a note to teach me, " +
-      "send lessons to see what you've taught me. Send a chart screenshot and I'll check it against Varis's rules " +
-      "and send you my own marked-up chart. Send status for the last scan, journal for your results. " +
-      "I never place trades for you.";
+      "\"what's a CISD?\" or \"how's my win rate?\". If I get something wrong, just tell me, and I'll ask " +
+      "what I missed and remember it. You can also swipe-reply to one of my alerts with your chart and a note. " +
+      "Send lessons to see what you've taught me. Send a chart screenshot and I'll check it against Varis's rules. " +
+      "Send status for the last scan, journal for your results. I never place trades for you.";
   }
 
   const markets = findMarkets(text, Object.keys(snap.markets || {}));
@@ -429,23 +479,43 @@ export async function answer(env, text, fetchImpl = fetch) {
     const rows = (snap.markets || {})[m] || [];
     const scan = rows[0] || null;
     const source = scan?.price_source || "Deriv";
-    const live = await livePrice(m, fetchImpl, { ...env, priceSource: source });
+    const gi = guess.indexOf(m);
+    const live = gi >= 0 && /deriv/i.test(source) ? prices[gi] : null;
     const quote = live != null ? `live ${source} price ${live}`
       : scan?.price != null ? `latest scanned ${source} price ${scan.price}` : `${source} price not available`;
     parts.push(`${m}: ${quote}; last scan ${JSON.stringify(rows.length ? rows : "not watched")}`);
   }
   if (!markets.length && snap.summary) parts.push("Last scan summary:\n" + snap.summary);
   parts.push("Journal: " + JSON.stringify({ ...stats, last: undefined }));
-  const taught = (await loadLessons(env)).filter((l) => !l.market || markets.includes(l.market)).slice(-8);
+  const taught = lessons.filter((l) => !l.market || markets.includes(l.market)).slice(-8);
   if (taught.length) parts.push("Lessons Bestie taught you: " + taught.map((l) => `${l.market || "any"}: ${l.rule}`).join(" | "));
-  const reply = await askGemini(env, text, parts.join("\n"), fetchImpl);
-  if (reply) return reply;
-  // brain unavailable: still give the facts
-  return "My AI brain is busy right now, Bestie, so here are the facts:\n" + parts.slice(0, 4).join("\n");
+  const got = await askGemini(env, text, parts.join("\n"), fetchImpl, history);
+  if (!got) {
+    // brain unavailable: still give the facts
+    return "My AI brain is busy right now, Bestie, so here are the facts:\n" + parts.slice(0, 4).join("\n");
+  }
+  let reply = got.reply;
+  if (got.lesson && env.LESSONS) {
+    const n = await addLesson(env, got.lesson, text);
+    reply += `\n\n📚 Saved as lesson ${n}: ${got.lesson.market ? got.lesson.market + ": " : ""}${got.lesson.rule}`;
+  }
+  // remember the chat after replying, so the next message can follow up
+  after.push(saveHistory(env, [...history, { role: "bestie", text: text.slice(0, 500) },
+    { role: "bot", text: reply.slice(0, 700) }]));
+  return reply;
+}
+
+export async function typing(env, fetchImpl = fetch) {
+  try {
+    await fetchImpl(`https://api.telegram.org/bot${(env.TELEGRAM_BOT_TOKEN || "").trim()}/sendChatAction`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, action: "typing" }),
+    });
+  } catch {}
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method !== "POST") {
       const url = new URL(request.url);
       if (url.pathname === "/lessons") {
@@ -464,6 +534,9 @@ export default {
     const msg = update.message || {};
     // only YOUR chat; everyone else is ignored
     if (String(msg.chat?.id) !== String(env.TELEGRAM_CHAT_ID)) return new Response("ok");
+    if (!msg.text && !(msg.photo && msg.photo.length)) return new Response("ok");
+    const shown = typing(env);                      // "typing..." shows in Telegram straight away
+    if (ctx && ctx.waitUntil) ctx.waitUntil(shown);
     // a reply to one of the bot's own messages = a correction to learn from
     const rep = msg.reply_to_message;
     const isCorrection = rep && rep.from?.is_bot && env.LESSONS && (
@@ -488,13 +561,16 @@ export default {
       }
       return new Response("ok");
     }
-    if (!msg.text) return new Response("ok");
-    const reply = await answer(env, msg.text);
+    const after = [];
+    const reply = await answer(env, msg.text, fetch, after);
     await sendTelegram(env, reply);
     // "show me the gold chart" -> also send the bot's marked-up chart
     if (/\b(chart|draw|show)\b/i.test(msg.text)) {
-      for (const m of findMarkets(msg.text).slice(0, 2)) await sendChart(env, m);
+      for (const m of findMarkets(msg.text).slice(0, 2)) after.push(sendChart(env, m));
     }
+    if (!(ctx && ctx.waitUntil)) after.push(shown);
+    if (ctx && ctx.waitUntil) ctx.waitUntil(Promise.allSettled(after));
+    else await Promise.allSettled(after);
     return new Response("ok");
   },
 };

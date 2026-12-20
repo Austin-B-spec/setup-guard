@@ -230,11 +230,11 @@ def test_deriv_default_scan_sends_alert(monkeypatch):
     assert "POI zone" in full and "POI zone" in short
     assert "Stop loss:" not in full and "Take profit (exit):" not in full
     assert "\n\n" in full                                          # spaced out in blocks
-    # after the CISD: the trade levels show
+    # after the CISD, and even once the new 15m POI forms: still no levels
     r["conf"] = dict(r["conf"], step=8)
     full8, _ = main.message(r, "cisd")
-    for label in ("Entry zone:", "Stop loss:", "Take profit (exit):", "Draw on liquidity:"):
-        assert label in full8, label
+    assert "Stop loss:" not in full8 and "Entry zone:" not in full8
+    assert "they come once price is back in the new 15m POI" in full8
     new, _ = main.message(dict(r, conf=dict(r["conf"], step=2)), "new_zone")
     assert "new zone" in new and "POI zone" in new
 
@@ -472,7 +472,8 @@ def test_snapshot_for_the_chat_bot(tmp_path):
     snapshot.write(path, [r, {"name": "GBPUSD", "status": "market closed"}], "📊 summary")
     d = json.loads(path.read_text())
     gold = d["markets"]["XAUUSD"][0]
-    assert gold["poi_zone"] == [100.0, 110.0] and gold["planned"]["stop"] > 110
+    assert gold["poi_zone"] == [100.0, 110.0]
+    assert "planned" not in gold and "trade" not in gold and gold["levels_given"] is False
     assert d["markets"]["GBPUSD"][0]["status"] == "market closed" and d["summary"] == "📊 summary"
 
 
@@ -737,8 +738,12 @@ def test_chart_shows_entry_and_stop_only_after_cisd(tmp_path, monkeypatch):
          "frames": {"H4": m, "H1": m}, "trend": {"zone_tf": "H4"}}
     markup.draw(r, str(tmp_path / "a.png"))
     assert not [t for t in drawn if t.split()[0] in ("Entry", "SL", "TP")]   # zone only before the CISD
-    r["conf"] = {"step": 8, "notes": []}
+    r["conf"] = {"step": 9, "notes": []}
     markup.draw(r, str(tmp_path / "b.png"))
+    assert not [t for t in drawn if t.split()[0] in ("Entry", "SL", "TP")]   # new 15m POI, price not back
+    r["conf"] = {"step": 10, "tf": "M15", "sweep_path": "first_mitigation", "notes": []}
+    r["plan"] = {"entry": poi["bottom"], "stop": poi["top"] * 1.01, "tp": poi["draw"]}
+    markup.draw(r, str(tmp_path / "c.png"))
     assert any(t.startswith("Entry") for t in drawn) and any(t.startswith("SL") for t in drawn)
 
 
@@ -898,3 +903,75 @@ def test_lessons_key_matches_the_chat_bot():
     # same recipe as worker/src/index.js lessonsKey("t")
     assert hashlib.sha256(b"setup-guard-lessons:t").hexdigest() == \
         "f0b4437157bc270bdf8d031b2cb4248b95cf9a3e6afc339c86b17bc95acb5592"
+
+
+def test_levels_only_when_price_is_back_in_the_new_15m_poi():
+    """Bestie's sequence: zone -> first mitigation -> sweep of it -> 15m failure
+    to swing -> 15m CISD -> new 15m POI -> price comes back -> THEN entry/SL/TP."""
+    from guard import main
+    from guard.plan import levels_ready
+    plan = {"entry": 101.0, "stop": 106.0, "tp": 80.0, "t2": 78.0, "rr_tp": 4.2, "rr2": 4.6,
+            "invalidation": 112.0}
+    block = {"type": "FVG", "bottom": 100.0, "top": 102.0, "time": "x"}
+    base = {"name": "XAUUSD", "direction": "sell", "price": 98.0, "valid": True, "strict": True,
+            "trend": {"trend": "down", "structure": "down", "aligned": True},
+            "poi": {"top": 110.0, "bottom": 104.0, "draw": 78.0, "atr_h4": 5.0, "checks": {}},
+            "plan": plan}
+    for step in (4, 5, 6, 7, 8, 9):
+        r = dict(base, conf={"step": step, "tf": "M15", "sweep_path": "first_mitigation",
+                             "entry_block": block, "notes": []})
+        assert not levels_ready(r), step
+        full, short = main.message(r, main.alert_for(r))
+        assert "Stop loss:" not in full and "Take profit" not in full and "Entry:" not in full, step
+    r9 = dict(base, conf={"step": 9, "tf": "M15", "sweep_path": "first_mitigation",
+                          "entry_block": block, "notes": []})
+    full9, _ = main.message(r9, "ready")
+    assert "New 15m POI" in full9 and "waiting for price to come back" in full9
+    r10 = dict(base, conf=dict(r9["conf"], step=10))
+    assert levels_ready(r10)
+    full10, _ = main.message(r10, "entry_hit")
+    assert "Entry: " in full10 and "Stop loss:" in full10 and "Take profit (exit):" in full10
+    assert "price is back in your 15m POI" in full10
+    # shortcuts never give levels while your strict sequence is on
+    for c in ({"tf": "M30", "sweep_path": "first_mitigation"},
+              {"tf": "M15", "sweep_path": "bos_origin"},
+              {"tf": "H1", "type": "accumulation"}):
+        r = dict(base, conf=dict(r9["conf"], step=10, **c))
+        assert not levels_ready(r), c
+        assert levels_ready(dict(r, strict=False)), c
+
+
+def test_strict_confirm_ignores_the_bos_origin_shortcut():
+    poi = dict(ZONE, range_high=ZONE["top"] - 0.5)
+    strict = confirm("sell", bars(SELL_PATH), poi, allow_bos_origin=False)
+    assert strict.get("sweep_path") != "bos_origin"
+
+
+def test_1h_refinement_takes_the_last_up_candle_at_the_high():
+    """A 4H up candle that is all rally on the 1-hour: the 1H order block is the
+    last up candle before the drop, at the top - not a candle from the middle."""
+    from guard.poi import _refine_with_h1
+    t0 = pd.Timestamp("2026-12-01 08:00", tz="UTC")
+    rows = [(100, 103, 99.5, 102), (102, 105, 101.5, 104), (104, 108, 103.5, 107),
+            (107, 111, 106.5, 110), (110, 110.5, 104, 105), (105, 106, 100, 101),
+            (101, 102, 97, 98), (98, 99, 95, 96)]
+    h1 = pd.DataFrame([{"time": t0 + pd.Timedelta(hours=i), "open": o, "high": h, "low": l, "close": c}
+                       for i, (o, h, l, c) in enumerate(rows)])
+    got = _refine_with_h1(h1, t0, 111.0, 99.5)
+    assert got is not None
+    bottom, top, when = got
+    assert (bottom, top) == (106.5, 111.0) and when == t0 + pd.Timedelta(hours=3)
+    # nothing smaller to refine to: keep the 4H zone
+    assert _refine_with_h1(h1, t0, 111.0, 106.6) is None
+
+
+def test_alert_asks_you_when_the_bot_is_unsure():
+    from guard import main
+    r = {"name": "XAUUSD", "direction": "sell", "price": 98.0, "valid": True,
+         "trend": {"trend": "down"}, "poi": {"top": 110.0, "bottom": 104.0, "checks": {}},
+         "conf": {"step": 5, "notes": []},
+         "vision": {"verdict": "wait", "summary": "zone looks off", "problems": []}}
+    full, _ = main.message(r, "sweep")
+    assert "Swipe-reply with your chart" in full
+    r["vision"]["verdict"] = "take"
+    assert "Swipe-reply with your chart" not in main.message(r, "sweep")[0]

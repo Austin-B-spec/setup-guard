@@ -10,6 +10,14 @@ account:
 # (no READY alert). Varis usually gets 1:4 to 1:15; every alert shows the real number.
 min_reward_risk: 3
 
+# Your entry sequence (Dec 20): entry, stop loss and take profit come ONLY after
+# price enters the zone, makes its first mitigation, comes back to sweep it,
+# fails to swing on the 15m, changes state of delivery (CISD) on the 15m, and then
+# comes back into the new 15m POI. Earlier steps are watch alerts with no levels.
+# true = only this 15-minute sequence gives levels (the 30-minute sweep, the 1-hour
+# accumulation entry and the BOS-origin shortcut show as notes only).
+strict_entry_sequence: true
+
 # Stop for the day after this many losing trades (from the journal).
 # READY alerts pause until tomorrow; 0 = off.
 daily_loss_limit: 2

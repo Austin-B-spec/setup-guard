@@ -22,9 +22,9 @@ STEP_NAMES = {
     5: "First-mitigation sweep done - waiting for validation",
     6: "Sweep confirmed - waiting for failure to swing",
     7: "Failure to swing - waiting for change in state of delivery",
-    8: "CISD done - waiting for entry block",
-    9: "READY - entry block formed",
-    10: "Price is in the entry block now",
+    8: "CISD done - waiting for the new 15m POI",
+    9: "New 15m POI formed - waiting for price to come back into it",
+    10: "READY - price is back in the 15m POI",
 }
 
 
@@ -175,11 +175,15 @@ def _sell_confirm(m: pd.DataFrame, zone_top: float, zone_bottom: float, atr_h4: 
     return out
 
 
-def confirm(direction: str, m15: pd.DataFrame, poi: dict, n: int = 2) -> dict:
+def confirm(direction: str, m15: pd.DataFrame, poi: dict, n: int = 2,
+            allow_bos_origin: bool = True) -> dict:
+    """allow_bos_origin=False keeps only your own sequence: first mitigation,
+    sweep of that first mitigation, failure to swing, CISD, new 15m POI."""
     if direction == "sell":
         return _sell_confirm(m15, poi["top"], poi["bottom"], poi["atr_h4"], n,
-                             bos_origin=poi.get("range_high"))
-    origin = -poi["range_low"] if poi.get("range_low") is not None else None
+                             bos_origin=poi.get("range_high") if allow_bos_origin else None)
+    origin = (-poi["range_low"] if poi.get("range_low") is not None and allow_bos_origin
+              else None)
     r = _sell_confirm(mirror(m15), -poi["bottom"], -poi["top"], poi["atr_h4"], n,
                       bos_origin=origin)
     for key in ("swept_level", "protected", "validation_level", "failed_swing",
