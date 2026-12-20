@@ -123,3 +123,67 @@ test("opens the scan files the scan saved locked", async () => {
   assert.equal(await openVault('{"plain": true}', "123:abc"), '{"plain": true}');
   await assert.rejects(openVault(blob, "wrong"));
 });
+
+// ---- lessons from Bestie's corrections ----
+import { learn, loadLessons, lessonsText, forget, lessonsKey } from "../src/index.js";
+
+function fakeKV() {
+  const m = new Map();
+  return { get: async (k) => m.get(k) ?? null, put: async (k, v) => { m.set(k, v); },
+    delete: async (k) => { m.delete(k); }, _m: m };
+}
+
+function lessonFetch(calls, geminiJson) {
+  return async (url, opts = {}) => {
+    calls.push({ url, opts });
+    if (url.includes("/getFile")) return new Response(JSON.stringify({ result: { file_path: "p.jpg" } }));
+    if (url.includes("/file/bot")) return new Response(new Uint8Array([1, 2, 3]));
+    if (url.includes(":generateContent")) {
+      if (url.includes("/m1:")) return new Response("busy", { status: 429 });
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(geminiJson) }] } }] }));
+    }
+    return new Response(JSON.stringify({ ok: true, result: { message_id: 77 } }));
+  };
+}
+
+const ALERT = { message_id: 10, from: { is_bot: true }, caption: "📍 POI zone: 0.6440 - 0.6458 · AUDUSD SELL", photo: [{ file_id: "bot1" }] };
+
+test("a reply to an alert with a chart and a note becomes a lesson", async () => {
+  const kv = fakeKV(); const e = { ...env, LESSONS: kv }; const calls = [];
+  const msg = { reply_to_message: ALERT, caption: "wrong zone, use the 4H order block at the swing high", photo: [{ file_id: "mine" }] };
+  const out = await learn(e, msg, lessonFetch(calls, { clear: true, market: "AUDUSD", timeframe: "4H",
+    wrong: "Zone sat inside the impulse", rule: "Take the order block at the swing high that caused the break" }));
+  assert.match(out, /Lesson 1 saved/);
+  const list = await loadLessons(e);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].market, "AUDUSD");
+  assert.equal(list[0].photo, "mine");
+  const g = calls.find((c) => c.url.includes("/m2:"));
+  assert.equal(JSON.parse(g.opts.body).contents[0].parts.length, 3);   // words + both charts
+  assert.match(lessonsText(list), /1\. AUDUSD 4H: Take the order block/);
+  assert.match(await forget(e, 1), /Deleted lesson 1/);
+  assert.equal((await loadLessons(e)).length, 0);
+});
+
+test("an unclear correction gets one question, and the answer saves the lesson", async () => {
+  const kv = fakeKV(); const e = { ...env, LESSONS: kv };
+  const out = await learn(e, { reply_to_message: ALERT, text: "no" },
+    lessonFetch([], { clear: false, question: "Which zone should I use instead?" }));
+  assert.equal(typeof out, "object");
+  assert.match(out.ask, /Which zone/);
+  await kv.put("pending:77", JSON.stringify({ ...out.save, question: out.ask }));
+  const out2 = await learn(e, { reply_to_message: { message_id: 77, from: { is_bot: true }, text: out.ask }, text: "the higher order block" },
+    lessonFetch([], { clear: true, market: "AUDUSD", rule: "Use the higher order block" }));
+  assert.match(out2, /Lesson 1 saved/);
+  assert.equal(await kv.get("pending:77"), null);
+});
+
+test("the scan reads lessons only with the right key", async () => {
+  const kv = fakeKV(); const e = { ...env, LESSONS: kv };
+  await kv.put("lessons", JSON.stringify([{ market: "XAUUSD", rule: "r" }]));
+  const bad = await worker.fetch(new Request("https://x.dev/lessons"), e);
+  assert.equal(bad.status, 403);
+  const ok = await worker.fetch(new Request("https://x.dev/lessons",
+    { headers: { "X-Setup-Guard-Key": await lessonsKey("t") } }), e);
+  assert.deepEqual(await ok.json(), [{ market: "XAUUSD", rule: "r" }]);
+});

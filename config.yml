@@ -89,6 +89,10 @@ vision:
   check_on: [in_zone, cisd, ready]
   hold_if_skip: false
 
+# Your Telegram chat bot. The scan reads the lessons you taught it here
+# (swipe-reply to an alert with your chart and a note).
+chat_bot_url: https://setup-guard-chat.austinwilsonbest3.workers.dev
+
 # Which messages you want. true = send, false = stay quiet.
 # Only high probability setups (trend and structure agree) get their own alert.
 # Valid zones that aren't high probability or ready yet go in one short

@@ -35,6 +35,21 @@ jobs:
             echo "Add the CLOUDFLARE_API_TOKEN secret to put the chat bot live."; exit 0
           fi
           [ -z "$CLOUDFLARE_ACCOUNT_ID" ] && unset CLOUDFLARE_ACCOUNT_ID
+          # free Cloudflare KV storage for the lessons you teach the bot (made once, reused after)
+          find_kv() {
+            npx --yes wrangler@4 kv namespace list > kv.json 2>/dev/null || echo "[]" > kv.json
+            node -e 'const s=require("fs").readFileSync("kv.json","utf8");try{const a=JSON.parse(s.slice(s.indexOf("[")));const n=a.find(x=>x.title==="setup-guard-lessons");if(n)console.log(n.id)}catch{}'
+          }
+          kv_id=$(find_kv)
+          if [ -z "$kv_id" ]; then
+            npx --yes wrangler@4 kv namespace create setup-guard-lessons || true
+            kv_id=$(find_kv)
+          fi
+          if [ -n "$kv_id" ]; then
+            printf '\n[[kv_namespaces]]\nbinding = "LESSONS"\nid = "%s"\n' "$kv_id" >> wrangler.toml
+          else
+            echo "Lesson storage could not be made; the chat bot runs without lessons."
+          fi
           npx --yes wrangler@4 deploy 2>&1 | tee deploy.log
           url=$(grep -o 'https://[a-zA-Z0-9.-]*workers\.dev' deploy.log | head -1)
           if [ -z "$url" ]; then echo "Deploy failed - see above"; exit 1; fi

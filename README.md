@@ -215,6 +215,17 @@ Edit `config.yml` on GitHub (pencil icon):
 - `alerts`: turn each message type on or off
 - `account`: balance and risk %
 
+## Teach the bot your way (lessons)
+
+When an alert is almost right, swipe-reply to it on Telegram with your own chart
+and a note, like "the zone should be this order block". The chat bot turns it
+into a short lesson (pair, timeframe, what was wrong, the rule to follow) and
+saves it in free Cloudflare KV storage. If your note isn't clear, it asks you one
+question first. Every chart check after that reads your lessons for that pair, so
+a setup that repeats an old mistake is flagged. Send `lessons` to see them all and
+`forget 3` to delete one. It learns from examples: the zone rules themselves
+change only when a repeated lesson is turned into a code fix.
+
 ## Your scan data stays private
 
 The repo is public (GitHub Actions minutes are free and unlimited for public

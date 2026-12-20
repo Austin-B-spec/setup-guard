@@ -386,6 +386,9 @@ def message(r, kind, tz="Africa/Lagos"):
     if v:
         icon = {"take": "👁✅", "wait": "👁⏳", "skip": "👁⛔"}[v["verdict"]]
         check.append(f"{icon} Chart check: {v['verdict'].upper()} - {v['summary']}")
+        if r.get("lessons_used"):
+            n = r["lessons_used"]
+            check.append(f"📚 Checked against {n} lesson{'s' if n > 1 else ''} you taught me")
         check += [f"   • {prob}" for prob in v.get("problems", [])[:2]]
     # block 5: warnings, short
     notes = []
@@ -634,9 +637,13 @@ async def run(test=False):
         if vcfg.get("enabled") and kind in (vcfg.get("check_on") or ["cisd", "ready"]):
             try:
                 from .vision import review
+                from . import lessons
+                taught = lessons.for_market(lessons.load(cfg), r["name"])
+                r["lessons_used"] = len(taught)
                 r["vision"] = review(r["name"], r["direction"], r["frames"], r["poi"], r.get("plan"),
                                      r["trend"], tempfile.gettempdir(),
-                                     provider=vcfg.get("provider"), gemini_model=vcfg.get("gemini_model"))
+                                     provider=vcfg.get("provider"), gemini_model=vcfg.get("gemini_model"),
+                                     lessons=taught)
             except Exception as e:  # the chart check must never stop an alert
                 print("chart check error:", e)
                 r["vision"] = None
