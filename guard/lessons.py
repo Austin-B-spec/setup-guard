@@ -23,14 +23,15 @@ def load(cfg):
     global _CACHE
     if _CACHE is not None:
         return _CACHE
-    _CACHE = []
+    # lessons kept in config.yml (from our chats) come first, then the Telegram ones
+    _CACHE = [dict(l) for l in (cfg.get("lessons") or []) if isinstance(l, dict) and l.get("rule")]
     url, key = (cfg.get("chat_bot_url") or "").rstrip("/"), _key()
     if not url or not key:
         return _CACHE
     try:
         r = requests.get(url + "/lessons", headers={"X-Setup-Guard-Key": key}, timeout=15)
         if r.ok and isinstance(r.json(), list):
-            _CACHE = r.json()
+            _CACHE = _CACHE + r.json()
     except Exception as e:  # lessons help; they must never stop a scan
         print("lessons: could not read them:", type(e).__name__)
     return _CACHE

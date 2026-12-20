@@ -975,3 +975,34 @@ def test_alert_asks_you_when_the_bot_is_unsure():
     assert "Swipe-reply with your chart" in full
     r["vision"]["verdict"] = "take"
     assert "Swipe-reply with your chart" not in main.message(r, "sweep")[0]
+
+
+def _v50(tf):
+    df = pd.read_csv(f"tests/fixtures/v50_{tf}.csv")
+    df["time"] = pd.to_datetime(df["time"], utc=True)
+    return df
+
+
+def test_v50_poi_is_bestie_order_block_not_the_gap():
+    """Bestie's own map (Volatility 50, 4H, Dec 20): POI = the order block from the
+    pullback high (~72.6) down to where the drop that broke the BOS at 70.78 began
+    (~71.3). The gap under it (~70.1 - 70.95) is a note to watch, never the POI."""
+    from guard.poi import find_pois, pick_zone
+    zones = find_pois("sell", _v50("D1"), _v50("H4"), _v50("H1"))
+    z, broken, nxt = pick_zone(zones)
+    assert "order block" in z["kind"]
+    assert abs(z["top"] - 72.617) < 0.05 and abs(z["bottom"] - 71.344) < 0.05
+    assert z["valid"] and not z["dead"]
+    g0, g1 = sorted(z["watch_fvg"])
+    assert 70.0 < g0 < g1 < 71.0                                     # the gap, shown as a note only
+    assert all(not x.get("note_only") or x is not z for x in zones)
+
+
+def test_config_lessons_reach_the_chart_check(monkeypatch):
+    from guard import lessons
+    monkeypatch.setattr(lessons, "_CACHE", None)
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    got = lessons.load({"lessons": [{"market": None, "tf": "4H", "rule": "OB is main"}]})
+    assert got and got[0]["rule"] == "OB is main"
+    assert "OB is main" in lessons.as_prompt(lessons.for_market(got, "Volatility 50 Index"))
+    monkeypatch.setattr(lessons, "_CACHE", None)

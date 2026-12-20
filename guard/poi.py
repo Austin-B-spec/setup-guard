@@ -257,10 +257,28 @@ def _sell_poi(d1, h4, h1, n=2, structure_df=None, structure_tf="H4"):
     ob_time = h4["time"].iloc[ob]
     parent_ob_time = ob_time
     parent_height = top - bottom
-    refined = _refine_with_h1(h1, ob_time, top, bottom)
+    bos_source_idx = (e.i if structure_tf == "H4" else
+                      _frame_last_index(h4, structure_df["time"].iloc[e.i],
+                                        _frame_hours(structure_tf)))
+    # Bestie's order block (Dec 20, Volatility 50): when price builds a small
+    # pullback (a few candles) at the high before the drop that breaks structure,
+    # the order block is that whole pullback: from its highest wick down to where
+    # the drop started (the open of the first candle of the drop). One up candle
+    # followed straight by the drop keeps the classic one-candle order block.
+    d = bos_source_idx
+    while d - 1 > origin_idx and float(C[d - 1]) < float(h4["open"].iloc[d - 1]):
+        d -= 1
+    pull_top = float(H[origin_idx:d].max()) if d > origin_idx else top
+    pull_bottom = float(h4["open"].iloc[d])
+    ob_body = abs(float(C[ob]) - float(h4["open"].iloc[ob]))
+    pullback = d - origin_idx >= 2 and pull_top > pull_bottom and pull_top - pull_bottom >= ob_body
+    refined = None if pullback else _refine_with_h1(h1, ob_time, top, bottom)
     merged, big_gap = False, None
     poi_tf = "H4"
-    if refined:
+    if pullback:
+        top, bottom = pull_top, pull_bottom
+        parent_height = top - bottom
+    elif refined:
         bottom, top, ob_time = refined
         bottom, merged, big_gap = _with_small_h1_fvg(h1, ob_time, top, bottom)
         poi_tf = "H1"
@@ -268,11 +286,9 @@ def _sell_poi(d1, h4, h1, n=2, structure_df=None, structure_tf="H4"):
     # --- the 5 order block checks ---
     checks = {}
     checks["broke_structure"] = True  # by construction: its leg made the last bearish BOS
-    prev = max(ob - 1, 0)
-    checks["swept_prev_wick"] = bool(H[ob] > H[prev])
-    bos_source_idx = (e.i if structure_tf == "H4" else
-                      _frame_last_index(h4, structure_df["time"].iloc[e.i],
-                                        _frame_hours(structure_tf)))
+    wick_idx = origin_idx if pullback else ob   # the candle that made the zone's high
+    prev = max(wick_idx - 1, 0)
+    checks["swept_prev_wick"] = bool(H[wick_idx] > H[prev])
     # the gap can be on the 4-hour, or on the 1-hour when the zone was refined there
     checks["left_fvg"] = bool(bearish_fvgs(h4, ob, bos_source_idx + 1)) or (
         poi_tf == "H1" and _h1_gap_after(h1, ob_time))
@@ -296,7 +312,8 @@ def _sell_poi(d1, h4, h1, n=2, structure_df=None, structure_tf="H4"):
 
     # zone health
     a = atr(h4)
-    dead = bool((C[ob + 1:] > top).any())
+    start_live = d if pullback else ob + 1
+    dead = bool((C[start_live:] > top).any())
     far = [i for i in range(ob + 1, len(h4)) if H[i] < bottom - a]
     tapped_before = bool(far) and bool((H[ob + 1:far[-1] + 1] >= bottom).any())
     draw = rng_lo  # the post-BOS low is the draw on liquidity
@@ -427,6 +444,9 @@ def _sell_zones(d1, h4, h1, n=2, structure_df=None, structure_tf="H4"):
              "checks": checks, "valid": all(checks.values()),
              "dead": bool((C[start + 1:] > top).any()), "tapped_before": False,
              "extreme": False, "kind": kind, "secondary": kind == "supply zone",
+             # Bestie (Dec 20): "OB is main". A fair value gap is a note to watch,
+             # never the POI, and never gives levels.
+             "note_only": bool(kind.startswith("fair value gap")),
              "fvg_merged": bool(cd.get("merged", False)),
              "watch_fvg": cd.get("watch_fvg"), "swept_liquidity": bool(cd.get("swept"))}
         if not any(_overlap(z, o) for o in zones):
@@ -450,15 +470,28 @@ def find_pois(direction, d1, h4, h1=None, n=2, *, structure_df=None, structure_t
 
 
 def pick_zone(zones):
-    """The zone to watch now: the nearest valid one price hasn't broken.
+    """The zone to watch now: the nearest valid ORDER BLOCK price hasn't broken.
+    Supply/demand zones only when no order block works. A fair value gap is
+    never the zone: the nearest live one is shown as a gap to watch.
     Returns (zone, broken_count, next_zone)."""
-    primary = [z for z in zones if z["valid"] and not z.get("secondary")]
+    gaps = [z for z in zones if z.get("note_only")]
+    blocks = [z for z in zones if not z.get("note_only")]
+    primary = [z for z in blocks if z["valid"] and not z.get("secondary")]
     z, broken, nxt = _first_alive(primary)
-    if z:
-        return z, broken, nxt
-    # no order block (or gap) to watch: fall back to supply/demand zones
-    z2, broken2, nxt2 = _first_alive([z for z in zones if z["valid"] and z.get("secondary")])
-    return z2, broken + broken2, nxt2
+    if not z:
+        # no order block to watch: fall back to supply/demand zones
+        z, broken2, nxt = _first_alive([z for z in blocks if z["valid"] and z.get("secondary")])
+        broken += broken2
+    if z and not z.get("watch_fvg"):
+        # the nearest live gap between price and the zone: watch it for a reaction only
+        live = [g for g in gaps if not g["dead"] and not _overlap(g, z)]
+        eq = z.get("range_eq")
+        sell = eq is None or (z["top"] + z["bottom"]) / 2 >= eq   # sells sit in premium, buys in discount
+        near = [g for g in live if (g["top"] <= z["top"] if sell else g["bottom"] >= z["bottom"])]
+        if near:
+            g = max(near, key=lambda g: g["top"]) if sell else min(near, key=lambda g: g["bottom"])
+            z["watch_fvg"] = (g["bottom"], g["top"])
+    return z, broken, nxt
 
 
 def _first_alive(good):
