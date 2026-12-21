@@ -1,0 +1,42 @@
+# TEMPORARY: print every forex/gold zone the bot sees (no alerts sent). Branch deleted after.
+name: tmp-zone-check
+on:
+  push:
+    branches: [zone-check-tmp]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q -r requirements.txt
+      - run: |
+          python - <<'PY'
+          import asyncio, yaml
+          from guard import main
+          from guard.data import Feed
+          cfg = yaml.safe_load(open("config.yml"))
+          names = [m for m in cfg["markets"] if m.isalpha() and len(m) == 6 and m not in ("BTCUSD", "ETHUSD")]
+          async def go():
+              async with Feed() as f:
+                  active = await f.symbols()
+                  for n in names:
+                      code, _ = main.resolve(n, active)
+                      if not code:
+                          print("ROW", n, "not on Deriv"); continue
+                      try:
+                          res = await main.scan_market(f, code, n, cfg, None, None)
+                      except Exception as e:
+                          print("ROW", n, "ERROR", type(e).__name__, e); continue
+                      for r in res:
+                          if "conf" not in r:
+                              print("ROW", n, r.get("status"), r.get("reason")); continue
+                          p, t = r["poi"], r["trend"]
+                          print("ROW", n, r["direction"], r["status"], f"{p['bottom']:.5f}-{p['top']:.5f}",
+                                p.get("kind") or "manual zone", p.get("poi_tf"), "step", r["conf"]["step"],
+                                "valid", r["valid"], "| daily", t.get("daily_direction"), "struct", t.get("structure"),
+                                "aligned", t.get("aligned"), "| price", r["price"], "| gap", p.get("watch_fvg"),
+                                "| reason", r.get("reason"))
+          asyncio.run(go())
+          PY
