@@ -18,6 +18,9 @@ min_reward_risk: 3
 # accumulation entry and the BOS-origin shortcut show as notes only).
 strict_entry_sequence: true
 
+# While price sits in a zone, the same alert goes out at most this many times (Dec 21).
+max_repeat_alerts: 3
+
 # Lessons you gave in chat (the chart check follows them; Telegram lessons add to these).
 lessons:
   - market: null
@@ -168,10 +171,14 @@ markets:
 # Your own zones (optional). The guard still finds zones by itself;
 # zones listed here are watched as well, even if the auto checks disagree.
 manual_zones:
+  # Bestie's gold zone around 3767.88 (Dec 21): the last up 4-hour candle before the
+  # Dec 10 drop (8 AM UTC candle, low 3756.24, high 3789.85). Alerts when price comes
+  # close and when it enters, at most 3 times each while price sits there.
+  # (The old 3649.97 - 3689.64 zone from the first setup is removed: not his zone.)
   XAUUSD:
     - direction: sell
-      top: 3689.64
-      bottom: 3649.97
+      top: 3789.85
+      bottom: 3756.24
 
 # Lot-size maths (money per 1.0 price move for 1.0 lot, on Deriv MT5).
 # Markets not listed get the plan without a lot size - check it in MT5.

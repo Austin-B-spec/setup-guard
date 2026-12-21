@@ -1006,3 +1006,18 @@ def test_config_lessons_reach_the_chart_check(monkeypatch):
     assert got and got[0]["rule"] == "OB is main"
     assert "OB is main" in lessons.as_prompt(lessons.for_market(got, "Volatility 50 Index"))
     monkeypatch.setattr(lessons, "_CACHE", None)
+
+
+def test_same_zone_alert_goes_out_at_most_3_times_while_price_sits_in_it():
+    """Dec 21: the hand-set gold zone sent the same alert 6 hours in a row.
+    Now: 3 times at most while price stays in the zone; leaving resets it."""
+    from guard.main import repeats_left, count_alert
+    counts, key = {}, "XAUUSD|sell|3689.64000|3649.97000"
+    sent = 0
+    for hour in range(6):                       # price sits in the zone all night
+        if repeats_left(counts, key, "in_zone", 4):
+            count_alert(counts, key, "in_zone"); sent += 1
+    assert sent == 3
+    assert repeats_left(counts, key, "sweep", 5) == 3          # a new step still gets its alert
+    repeats_left(counts, key, "approaching", 3)                 # price left the zone
+    assert repeats_left(counts, key, "in_zone", 4) == 3         # next visit starts again

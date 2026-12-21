@@ -224,6 +224,27 @@ async def scan_market(feed, code, name, cfg, oanda=None, mt5=None):
     return results
 
 
+# Bestie (Dec 21): while price sits in a zone, the same alert can go out at most
+# 3 times, then the bot stays quiet until price leaves the zone or a new step comes.
+MAX_REPEATS = 3
+
+
+def repeats_left(counts, key, kind, step, cap=MAX_REPEATS):
+    """How many more times this zone's alert of this kind may go out.
+    Price out of the zone (before step 4) starts the count again."""
+    if step < 4:
+        for k in [k for k in counts if k.startswith(key + "|")]:
+            del counts[k]
+    return max(0, cap - counts.get(f"{key}|{kind}", 0))
+
+
+def count_alert(counts, key, kind):
+    counts[f"{key}|{kind}"] = counts.get(f"{key}|{kind}", 0) + 1
+    if len(counts) > 300:  # keep the saved file small
+        for k in list(counts)[:-300]:
+            del counts[k]
+
+
 def zone_key(r):
     p = r["poi"]
     return f"{r['name']}|{r['direction']}|{p['top']:.5f}|{p['bottom']:.5f}"
@@ -622,6 +643,8 @@ async def run(test=False):
                        + ", ".join(unresolved)):
             state["unresolved_reported"] = True
 
+    counts = state.setdefault("alert_counts", {})
+    cap = int(cfg.get("max_repeat_alerts", MAX_REPEATS))
     for r in results:
         if "conf" not in r:
             continue
@@ -634,12 +657,15 @@ async def run(test=False):
                     sent.add(f"{key}|invalidated"); sent_list.append(f"{key}|invalidated")
             continue
         kind = alert_for(r)
+        left = repeats_left(counts, key, kind, r["conf"]["step"], cap)
         if cfg.get("alerts_high_probability_only", True) and not daily_structure_aligned(r):
             continue  # legacy setting: only Daily/structure-aligned setups get their own alert
         visit = r["conf"].get("t0", "")
         tag = f"{key}|{kind}|{visit}"
         if not kind or tag in sent or not cfg["alerts"].get(kind):
             continue
+        if not left:
+            continue  # already told you this 3 times while price sits in the zone
         if stopped and kind in ("cisd", "ready", "entry_hit"):
             continue  # daily loss limit hit: no new trades today
         vcfg = cfg.get("vision") or {}
@@ -669,6 +695,7 @@ async def run(test=False):
         full, short = message(r, kind)
         if out.send(full, short, photo):  # only remember alerts that really reached you
             sent.add(tag); sent_list.append(tag)
+            count_alert(counts, key, kind)
             journal.log_alert(state, r["name"], r["direction"], kind)
             if kind == "entry_hit" and levels_ready(r):
                 journal.add_trade(state, r)
