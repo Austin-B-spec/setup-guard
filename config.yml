@@ -18,6 +18,9 @@ min_reward_risk: 3
 # accumulation entry and the BOS-origin shortcut show as notes only).
 strict_entry_sequence: true
 
+# While price sits in a zone, the same alert goes out at most this many times (Dec 21).
+max_repeat_alerts: 3
+
 # Lessons you gave in chat (the chart check follows them; Telegram lessons add to these).
 lessons:
   - market: null
