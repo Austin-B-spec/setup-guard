@@ -1,0 +1,26 @@
+# TEMPORARY: print gold candles for a zone check (no alerts sent).
+name: tmp-xau
+on:
+  push:
+    branches: [xau-check-tmp]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q -r requirements.txt
+      - run: |
+          python - <<'PY'
+          import asyncio
+          from guard.data import Feed
+          async def go():
+              async with Feed() as f:
+                  for tf, n in (("D1", 150), ("H4", 300), ("H1", 1500), ("M15", 400)):
+                      df = await f.candles("frxXAUUSD", tf, n)
+                      print(f"=====BEGIN {tf}=====")
+                      print(df.to_csv(index=False))
+                      print(f"=====END {tf}=====")
+          asyncio.run(go())
+          PY
